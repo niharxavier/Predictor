@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "error-dim": "#d7383b",
+              "on-primary-fixed-variant": "#006262",
+              "surface-container-lowest": "#000000",
+              "inverse-surface": "#fcf8ff",
+              "background": "#0e0e13",
+              "surface": "#0e0e13",
+              "secondary-fixed-dim": "#ffa6f3",
+              "on-primary-container": "#005d5d",
+              "on-background": "#f9f5fd",
+              "tertiary-dim": "#2eef00",
+              "on-error": "#490006",
+              "on-tertiary-fixed": "#074600",
+              "on-secondary-fixed": "#620061",
+              "tertiary-fixed": "#32ff00",
+              "on-primary-fixed": "#004343",
+              "surface-bright": "#2c2b33",
+              "on-secondary": "#400040",
+              "tertiary": "#b0ff96",
+              "primary-dim": "#00e6e6",
+              "outline-variant": "#48474d",
+              "on-error-container": "#ffa8a3",
+              "primary": "#c1fffe",
+              "primary-fixed-dim": "#00e6e6",
+              "secondary-fixed": "#ffbdf3",
+              "primary-fixed": "#00f5f5",
+              "outline": "#76747b",
+              "on-tertiary-container": "#0c5c00",
+              "on-tertiary-fixed-variant": "#0f6700",
+              "secondary-container": "#a900a9",
+              "surface-container-high": "#1f1f26",
+              "primary-container": "#00ffff",
+              "on-surface-variant": "#acaab1",
+              "tertiary-fixed-dim": "#2eef00",
+              "tertiary-container": "#32ff00",
+              "error": "#ff716c",
+              "on-secondary-container": "#fff5f9",
+              "secondary": "#ff51fa",
+              "on-tertiary": "#0f6500",
+              "surface-dim": "#0e0e13",
+              "surface-container": "#19191f",
+              "inverse-primary": "#006a6a",
+              "inverse-on-surface": "#55545b",
+              "on-surface": "#f9f5fd",
+              "on-secondary-fixed-variant": "#920091",
+              "on-primary": "#006767",
+              "surface-variant": "#25252d",
+              "surface-container-low": "#131319",
+              "error-container": "#9f0519",
+              "surface-tint": "#c1fffe",
+              "secondary-dim": "#ff51fa",
+              "surface-container-highest": "#25252d"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Inter"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #0e0e13; color: #f9f5fd; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .scanline-overlay { background: repeating-linear-gradient(0deg, rgba(0,0,0,0.1), rgba(0,0,0,0.1) 1px, transparent 1px, transparent 2px); pointer-events: none; }
+        .glass-panel { backdrop-filter: blur(20px); border: 1px solid rgba(72, 71, 77, 0.2); }
+        .neon-glow-primary { box-shadow: 0 0 15px rgba(193, 255, 254, 0.3); }
+        .custom-scrollbar::-webkit-scrollbar { height: 2px; width: 2px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #131319; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #c1fffe; }
+    </style>
+</head>
+<body class="bg-background text-on-background selection:bg-primary selection:text-on-primary">
+<!-- TopAppBar -->
+<header class="bg-[#0e0e13]/80 backdrop-blur-xl docked full-width top-0 z-50 fixed flex justify-between items-center w-full px-6 py-3 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+<div class="flex items-center gap-4">
+<span class="text-2xl font-black tracking-tighter text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.5)] font-headline">THE NEXUS</span>
+<div class="h-4 w-[1px] bg-outline-variant/30"></div>
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#c1fffe]">Chronos Feed</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="hidden md:flex gap-4 items-center">
+<span class="material-symbols-outlined text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">memory</span>
+<span class="material-symbols-outlined text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">sensors</span>
+<span class="material-symbols-outlined text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">potted_plant</span>
+</div>
+<div class="w-8 h-8 bg-surface-container-highest border border-outline-variant/50 flex items-center justify-center">
+<img alt="User Nexus ID" class="w-full h-full object-cover" data-alt="Futuristic neon glitch user avatar portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAFnBCn12-IRWTp2IQhpTGRpeyy-1TBI2svssuJE8VMC-HylGFmGyJjkTGtpjX2H6-F6_a2y8za09B16de8uiV5Yb5Mu5PxfB46TKAi2lYsqd6UgGhz3MYkYvtR10QrGpY51yOztt1iEVHkCURGOxvgEWYOH9LMkCUoXyklhXW80oalID8dMyHsUFSADJNZGMfNYkmej-bV0dVxiwJh2va6yOloQUi7YvlvbkdpbEUmewZaGNd9mS7X3zvv29-ZO3JHsed2wCXUUAGs"/>
+</div>
+</div>
+<div class="absolute bottom-0 left-0 bg-gradient-to-b from-[#c1fffe]/10 to-transparent h-[1px] w-full"></div>
+</header>
+<!-- SideNavBar -->
+<aside class="bg-[#131319]/90 backdrop-blur-2xl fixed left-0 top-0 h-full z-40 flex flex-col docked left-0 h-full w-20 hover:w-64 transition-all duration-300 border-r border-[#48474d]/20 group shadow-[10px_0_30px_rgba(0,0,0,0.3)]">
+<div class="flex flex-col pt-24 gap-4 px-4 h-full">
+<!-- Nav Items -->
+<div class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all cursor-pointer">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Dashboard</span>
+</div>
+<div class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all cursor-pointer">
+<span class="material-symbols-outlined">flare</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Oracle</span>
+</div>
+<div class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all cursor-pointer">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Agent Assembly</span>
+</div>
+<!-- Active State -->
+<div class="flex items-center gap-4 p-3 bg-gradient-to-r from-[#c1fffe]/20 to-transparent border-l-2 border-[#c1fffe] text-[#c1fffe] cursor-pointer">
+<span class="material-symbols-outlined">timeline</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Chronos Feed</span>
+</div>
+<div class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all cursor-pointer">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Settings</span>
+</div>
+<div class="mt-auto mb-10">
+<div class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all cursor-pointer">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Diagnostics</span>
+</div>
+</div>
+</div>
+</aside>
+<main class="pl-20 pt-16 pb-12 min-h-screen relative bg-surface-dim">
+<!-- Global Grid Background -->
+<div class="fixed inset-0 pointer-events-none opacity-5" style="background-image: linear-gradient(#76747b 1px, transparent 1px), linear-gradient(90deg, #76747b 1px, transparent 1px); background-size: 24px 24px;"></div>
+<!-- Time Visualization Bar -->
+<div class="sticky top-16 z-30 bg-background/60 backdrop-blur-md border-b border-outline-variant/20 px-8 py-4 overflow-x-auto custom-scrollbar flex items-center gap-12 no-wrap whitespace-nowrap">
+<div class="flex flex-col">
+<span class="text-[10px] font-mono text-primary/60 tracking-widest">SYSTEM_TIME</span>
+<span class="text-xl font-mono font-bold text-primary">23:44:02.01</span>
+</div>
+<div class="h-8 w-[1px] bg-outline-variant/30"></div>
+<div class="flex gap-8">
+<div class="flex flex-col opacity-40">
+<span class="text-[9px] font-mono uppercase">24_OCT</span>
+<span class="text-sm font-mono">TUE</span>
+</div>
+<div class="flex flex-col opacity-60">
+<span class="text-[9px] font-mono uppercase">25_OCT</span>
+<span class="text-sm font-mono">WED</span>
+</div>
+<div class="flex flex-col text-primary border-b-2 border-primary">
+<span class="text-[9px] font-mono uppercase">26_OCT</span>
+<span class="text-sm font-mono font-bold">THU</span>
+</div>
+<div class="flex flex-col opacity-60">
+<span class="text-[9px] font-mono uppercase">27_OCT</span>
+<span class="text-sm font-mono">FRI</span>
+</div>
+<div class="flex flex-col opacity-40">
+<span class="text-[9px] font-mono uppercase">28_OCT</span>
+<span class="text-sm font-mono">SAT</span>
+</div>
+</div>
+<div class="ml-auto flex items-center gap-2 px-4 py-1 border border-primary/20 bg-primary/5">
+<span class="w-2 h-2 bg-tertiary animate-pulse"></span>
+<span class="font-mono text-[10px] text-tertiary uppercase tracking-tighter">Real-time Sync Active</span>
+</div>
+</div>
+<!-- Main Timeline Section -->
+<div class="max-w-5xl mx-auto px-8 py-12 relative">
+<!-- Central Beam -->
+<div class="absolute left-12 md:left-1/2 top-0 bottom-0 w-[2px] bg-gradient-to-b from-primary via-secondary to-primary-dim opacity-30 blur-[1px]"></div>
+<div class="absolute left-12 md:left-1/2 top-0 bottom-0 w-[1px] bg-primary/40"></div>
+<!-- Timeline Events -->
+<div class="space-y-24 relative">
+<!-- Event 1 -->
+<div class="relative flex flex-col md:flex-row items-center justify-between group">
+<!-- Date Node -->
+<div class="absolute left-12 md:left-1/2 -translate-x-1/2 z-10 w-4 h-4 bg-primary neon-glow-primary border-4 border-background"></div>
+<!-- Left Side: Time -->
+<div class="w-full md:w-[45%] text-left md:text-right pr-0 md:pr-12 mb-4 md:mb-0 ml-20 md:ml-0">
+<span class="text-3xl font-headline font-black text-on-surface leading-tight">09:00</span>
+<p class="font-mono text-[10px] text-outline tracking-tighter uppercase">Chronos Alpha Sync</p>
+</div>
+<!-- Right Side: Content Card -->
+<div class="w-full md:w-[45%] ml-20 md:ml-0">
+<div class="glass-panel bg-surface-container/60 p-6 transition-all duration-300 hover:scale-[1.02] hover:bg-surface-container-high/80 relative">
+<div class="absolute top-0 right-0 p-2 opacity-20">
+<span class="material-symbols-outlined">bolt</span>
+</div>
+<h3 class="font-headline text-xl font-bold text-primary mb-2 uppercase tracking-wide">Nexus Assembly Meeting</h3>
+<p class="text-on-surface-variant text-sm font-body mb-4">Strategic alignment on the neural network expansion for the Q4 simulator update.</p>
+<!-- Prediction Overlay -->
+<div class="flex items-center gap-4 pt-4 border-t border-outline-variant/20">
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-tertiary">PREDICTED SUCCESS</span>
+<span class="text-sm font-mono font-bold">94.2%</span>
+</div>
+<div class="h-6 w-[1px] bg-outline-variant/30"></div>
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-secondary">STRESS INDEX</span>
+<span class="text-sm font-mono font-bold">LOW</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Event 2 -->
+<div class="relative flex flex-col md:flex-row-reverse items-center justify-between group">
+<!-- Date Node -->
+<div class="absolute left-12 md:left-1/2 -translate-x-1/2 z-10 w-4 h-4 bg-secondary shadow-[0_0_15px_rgba(255,81,250,0.4)] border-4 border-background"></div>
+<!-- Right Side: Time -->
+<div class="w-full md:w-[45%] text-left pl-0 md:pl-12 mb-4 md:mb-0 ml-20 md:ml-0">
+<span class="text-3xl font-headline font-black text-on-surface leading-tight">14:30</span>
+<p class="font-mono text-[10px] text-outline tracking-tighter uppercase">High Priority Alert</p>
+</div>
+<!-- Left Side: Content Card -->
+<div class="w-full md:w-[45%] ml-20 md:ml-0">
+<div class="glass-panel bg-surface-container/60 p-6 transition-all duration-300 hover:scale-[1.02] hover:bg-surface-container-high/80 relative border-l-2 border-secondary">
+<div class="absolute top-0 left-0 p-2 opacity-20">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<h3 class="font-headline text-xl font-bold text-secondary mb-2 uppercase tracking-wide">Agent De-fragmentation</h3>
+<p class="text-on-surface-variant text-sm font-body mb-4">Urgent maintenance required for sub-layer agents experiencing logic loops.</p>
+<div class="flex items-center gap-4 pt-4 border-t border-outline-variant/20">
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-error">PROBABILITY_FAIL</span>
+<span class="text-sm font-mono font-bold">12.0%</span>
+</div>
+<div class="h-6 w-[1px] bg-outline-variant/30"></div>
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-secondary">STRESS INDEX</span>
+<span class="text-sm font-mono font-bold">CRITICAL</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Event 3 -->
+<div class="relative flex flex-col md:flex-row items-center justify-between group">
+<div class="absolute left-12 md:left-1/2 -translate-x-1/2 z-10 w-4 h-4 bg-tertiary shadow-[0_0_15px_rgba(176,255,150,0.4)] border-4 border-background"></div>
+<div class="w-full md:w-[45%] text-left md:text-right pr-0 md:pr-12 mb-4 md:mb-0 ml-20 md:ml-0">
+<span class="text-3xl font-headline font-black text-on-surface leading-tight">18:00</span>
+<p class="font-mono text-[10px] text-outline tracking-tighter uppercase">System Optimization</p>
+</div>
+<div class="w-full md:w-[45%] ml-20 md:ml-0">
+<div class="glass-panel bg-surface-container/60 p-6 transition-all duration-300 hover:scale-[1.02] hover:bg-surface-container-high/80 relative">
+<h3 class="font-headline text-xl font-bold text-tertiary mb-2 uppercase tracking-wide">Protocol: Ghost Shell</h3>
+<p class="text-on-surface-variant text-sm font-body mb-4">Executing background cleanup of orphaned data packets across all sectors.</p>
+<div class="flex items-center gap-4 pt-4 border-t border-outline-variant/20">
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-tertiary">PREDICTED_GAIN</span>
+<span class="text-sm font-mono font-bold">+0.42 MS</span>
+</div>
+<div class="h-6 w-[1px] bg-outline-variant/30"></div>
+<div class="flex flex-col">
+<span class="text-[9px] font-mono text-primary">RELIABILITY</span>
+<span class="text-sm font-mono font-bold">OPTIMAL</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- End of Feed Indicator -->
+<div class="pt-12 text-center relative z-10">
+<span class="bg-surface-container px-6 py-2 border border-outline-variant/30 font-mono text-[10px] tracking-[0.5em] text-outline uppercase">End of Visualized Timeline</span>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<footer class="bg-[#000000]/60 backdrop-blur-md fixed bottom-0 w-full flex justify-around items-center px-10 z-50 border-t border-[#b0ff96]/10 docked full-width bottom-0 h-8">
+<div class="flex items-center gap-2 text-[#b0ff96] animate-pulse">
+<span class="material-symbols-outlined text-[14px]">security</span>
+<span class="font-mono text-[9px] font-bold">STABILITY: 98.4%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+<span class="font-mono text-[9px] font-bold">SHIFT: +0.02%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-[14px]">speed</span>
+<span class="font-mono text-[9px] font-bold">LATENCY: 14MS</span>
+</div>
+</footer>
+<!-- FAB Suppression Rule: Not rendered on focused feed page -->
+</body></html>

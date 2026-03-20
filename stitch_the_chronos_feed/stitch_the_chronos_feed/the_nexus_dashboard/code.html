@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>THE NEXUS - CORE_OS</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "error-dim": "#d7383b",
+              "on-primary-fixed-variant": "#006262",
+              "surface-container-lowest": "#000000",
+              "inverse-surface": "#fcf8ff",
+              "background": "#0e0e13",
+              "surface": "#0e0e13",
+              "secondary-fixed-dim": "#ffa6f3",
+              "on-primary-container": "#005d5d",
+              "on-background": "#f9f5fd",
+              "tertiary-dim": "#2eef00",
+              "on-error": "#490006",
+              "on-tertiary-fixed": "#074600",
+              "on-secondary-fixed": "#620061",
+              "tertiary-fixed": "#32ff00",
+              "on-primary-fixed": "#004343",
+              "surface-bright": "#2c2b33",
+              "on-secondary": "#400040",
+              "tertiary": "#b0ff96",
+              "primary-dim": "#00e6e6",
+              "outline-variant": "#48474d",
+              "on-error-container": "#ffa8a3",
+              "primary": "#c1fffe",
+              "primary-fixed-dim": "#00e6e6",
+              "secondary-fixed": "#ffbdf3",
+              "primary-fixed": "#00f5f5",
+              "outline": "#76747b",
+              "on-tertiary-container": "#0c5c00",
+              "on-tertiary-fixed-variant": "#0f6700",
+              "secondary-container": "#a900a9",
+              "surface-container-high": "#1f1f26",
+              "primary-container": "#00ffff",
+              "on-surface-variant": "#acaab1",
+              "tertiary-fixed-dim": "#2eef00",
+              "tertiary-container": "#32ff00",
+              "error": "#ff716c",
+              "on-secondary-container": "#fff5f9",
+              "secondary": "#ff51fa",
+              "on-tertiary": "#0f6500",
+              "surface-dim": "#0e0e13",
+              "surface-container": "#19191f",
+              "inverse-primary": "#006a6a",
+              "inverse-on-surface": "#55545b",
+              "on-surface": "#f9f5fd",
+              "on-secondary-fixed-variant": "#920091",
+              "on-primary": "#006767",
+              "surface-variant": "#25252d",
+              "surface-container-low": "#131319",
+              "error-container": "#9f0519",
+              "surface-tint": "#c1fffe",
+              "secondary-dim": "#ff51fa",
+              "surface-container-highest": "#25252d"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Inter"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body {
+            background-color: #0e0e13;
+            background-image: 
+                linear-gradient(rgba(118, 116, 123, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(118, 116, 123, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .scanline-bg {
+            background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,0.2) 50%);
+            background-size: 100% 4px;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="font-body text-on-background selection:bg-primary/30 min-h-screen">
+<!-- TopAppBar -->
+<header class="fixed top-0 z-50 w-full bg-[#0e0e13]/80 backdrop-blur-xl flex justify-between items-center px-6 py-3 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+<div class="flex items-center gap-4">
+<span class="text-2xl font-black tracking-tighter text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.5)] font-headline">THE NEXUS</span>
+<div class="hidden md:flex gap-6 items-center">
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#c1fffe] shadow-[0_0_10px_#c1fffe]">Dashboard</span>
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">Oracle</span>
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">Agents</span>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative hidden sm:block">
+<div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-xs text-primary">search</span>
+</div>
+<input class="bg-surface-container-lowest border-0 border-b border-outline text-xs font-mono px-10 py-1 focus:ring-0 focus:border-primary transition-all w-48" placeholder="QUERY_SYSTEM..." type="text"/>
+</div>
+<div class="flex gap-3 text-primary">
+<span class="material-symbols-outlined cursor-pointer hover:text-secondary transition-colors">memory</span>
+<span class="material-symbols-outlined cursor-pointer hover:text-secondary transition-colors">sensors</span>
+<span class="material-symbols-outlined cursor-pointer hover:text-secondary transition-colors">potted_plant</span>
+</div>
+<img alt="User Nexus ID" class="w-8 h-8 rounded-full border border-primary/30 object-cover" data-alt="Digital glitch portrait of user nexus identity" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD7pKiviU-klf5oxFph-zRwexW7Pa5b-C4YEa5K1vNHEDBEqrOQwjF7EXfGh4nuyaXIgPA1MK-NRNwaMupNJM16VWXGyFlhHxibxC4mkwTcS2nFgbzN22ft0a4ZoUL6PwgelIqG8VoEJKD8Nmsg3ggS3pbu3rqcQIM2vwmG4NLArZoZEKsWsNaii2tm2sglItv3L4pK6YkyMCT4CKJVRjjgjRGdLKVDmNLDrUX2T0aAtJBZuzEj41-Mg2Rq3iyOJkSrSCI7IkmrZDb4"/>
+</div>
+<div class="absolute bottom-0 left-0 w-full bg-gradient-to-b from-[#c1fffe]/10 to-transparent h-[1px]"></div>
+</header>
+<!-- SideNavBar -->
+<nav class="fixed left-0 top-0 h-full z-40 flex flex-col bg-[#131319]/90 backdrop-blur-2xl w-20 hover:w-64 transition-all duration-300 border-r border-[#48474d]/20 group shadow-[10px_0_30px_rgba(0,0,0,0.3)]">
+<div class="mt-20 px-4 py-6 flex flex-col gap-8">
+<div class="flex items-center gap-4 opacity-0 group-hover:opacity-100 transition-opacity">
+<div class="w-10 h-10 bg-primary/10 border border-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">token</span>
+</div>
+<div>
+<div class="text-[10px] font-mono uppercase tracking-tighter text-primary">CORE_OS</div>
+<div class="text-[8px] font-mono text-outline">v4.0.2_ACTIVE</div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<a class="flex items-center gap-4 p-3 bg-gradient-to-r from-[#c1fffe]/20 to-transparent border-l-2 border-[#c1fffe] text-[#c1fffe]" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Dashboard</span>
+</a>
+<a class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all group/item" href="#">
+<span class="material-symbols-outlined group-hover/item:translate-x-1 transition-transform">flare</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Oracle</span>
+</a>
+<a class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all group/item" href="#">
+<span class="material-symbols-outlined group-hover/item:translate-x-1 transition-transform">smart_toy</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Agent Assembly</span>
+</a>
+<a class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all group/item" href="#">
+<span class="material-symbols-outlined group-hover/item:translate-x-1 transition-transform">timeline</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Chronos Feed</span>
+</a>
+<a class="flex items-center gap-4 p-3 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] transition-all group/item" href="#">
+<span class="material-symbols-outlined group-hover/item:translate-x-1 transition-transform">settings</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Settings</span>
+</a>
+</div>
+</div>
+<div class="mt-auto p-4 border-t border-outline-variant/10">
+<a class="flex items-center gap-4 p-3 text-[#76747b] hover:text-tertiary transition-all" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Diagnostics</span>
+</a>
+</div>
+</nav>
+<!-- Main Content -->
+<main class="ml-20 pt-24 pb-12 px-6 lg:px-12">
+<div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Hero Simulation Card -->
+<section class="lg:col-span-8 space-y-6">
+<div class="relative bg-surface-container-low p-8 border-l-4 border-primary overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.5)]">
+<div class="absolute top-0 right-0 p-4 font-mono text-[10px] text-primary/40">SIM_STATUS: OPTIMAL</div>
+<div class="absolute inset-0 scanline-bg pointer-events-none opacity-10"></div>
+<h1 class="font-headline text-4xl font-black uppercase tracking-tighter text-primary mb-2">Simulation Status</h1>
+<p class="font-mono text-xs text-outline mb-8">REAL-TIME SYNC // LAST UPDATE: 0.002MS AGO</p>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Gmail HUD -->
+<div class="bg-surface-container p-4 border border-outline-variant/20 hover:border-primary/50 transition-all group">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-secondary">mail</span>
+<span class="text-[10px] font-mono text-secondary">GMAIL_API</span>
+</div>
+<div class="text-2xl font-headline font-bold text-on-surface">03</div>
+<div class="text-[10px] font-mono uppercase tracking-widest text-outline">High-Priority Comms</div>
+<div class="mt-4 h-1 bg-surface-variant relative overflow-hidden">
+<div class="absolute inset-0 bg-secondary w-2/3 shadow-[0_0_8px_#ff51fa]"></div>
+</div>
+</div>
+<!-- Calendar HUD -->
+<div class="bg-surface-container p-4 border border-outline-variant/20 hover:border-primary/50 transition-all group">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-primary">calendar_today</span>
+<span class="text-[10px] font-mono text-primary">G_CAL_LINK</span>
+</div>
+<div class="text-sm font-headline font-bold text-on-surface truncate">Project Launch</div>
+<div class="text-[10px] font-mono uppercase tracking-widest text-outline">AT 14:00_PST</div>
+<div class="mt-4 flex gap-1">
+<div class="h-1 flex-1 bg-primary shadow-[0_0_5px_#c1fffe]"></div>
+<div class="h-1 flex-1 bg-surface-variant"></div>
+<div class="h-1 flex-1 bg-surface-variant"></div>
+</div>
+</div>
+<!-- AI Agent HUD -->
+<div class="bg-surface-container p-4 border border-outline-variant/20 hover:border-tertiary/50 transition-all group">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-tertiary">psychology</span>
+<span class="text-[10px] font-mono text-tertiary">ZENITH_v2</span>
+</div>
+<div class="text-sm font-headline font-bold text-on-surface">THINKING...</div>
+<div class="text-[10px] font-mono uppercase tracking-widest text-outline">Neural Load: 42%</div>
+<div class="mt-4 flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_#b0ff96]"></div>
+<span class="text-[9px] font-mono text-tertiary">SYSTEM_STABLE</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Bento Secondary Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Data Viz Card -->
+<div class="bg-surface-container-high p-6 relative overflow-hidden group">
+<div class="flex justify-between items-center mb-6">
+<h2 class="font-headline text-lg font-bold tracking-tight text-primary">Life Stability Index</h2>
+<span class="material-symbols-outlined text-outline">analytics</span>
+</div>
+<div class="flex items-center justify-center py-4">
+<div class="relative w-40 h-40 flex items-center justify-center">
+<!-- Circular SVG Graph -->
+<svg class="w-full h-full -rotate-90">
+<circle class="text-surface-variant" cx="80" cy="80" fill="transparent" r="70" stroke="currentColor" stroke-width="4"></circle>
+<circle class="text-primary drop-shadow-[0_0_8px_#c1fffe]" cx="80" cy="80" fill="transparent" r="70" stroke="currentColor" stroke-dasharray="440" stroke-dashoffset="44" stroke-width="8"></circle>
+<circle class="text-surface-variant" cx="80" cy="80" fill="transparent" r="55" stroke="currentColor" stroke-width="4"></circle>
+<circle class="text-secondary drop-shadow-[0_0_8px_#ff51fa]" cx="80" cy="80" fill="transparent" r="55" stroke="currentColor" stroke-dasharray="345" stroke-dashoffset="100" stroke-width="8"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="text-2xl font-black font-headline text-primary">98.4%</span>
+<span class="text-[8px] font-mono text-outline uppercase tracking-tighter">Stability Factor</span>
+</div>
+</div>
+</div>
+<div class="flex justify-between mt-4">
+<div class="text-center">
+<div class="text-xs font-mono text-primary">82.1</div>
+<div class="text-[8px] font-mono text-outline uppercase">Social Mom.</div>
+</div>
+<div class="text-center">
+<div class="text-xs font-mono text-secondary">14.3</div>
+<div class="text-[8px] font-mono text-outline uppercase">Stress Cap.</div>
+</div>
+<div class="text-center">
+<div class="text-xs font-mono text-tertiary">0.02%</div>
+<div class="text-[8px] font-mono text-outline uppercase">Daily Shift</div>
+</div>
+</div>
+<!-- Bracket Decoration -->
+<div class="absolute top-0 left-0 w-4 h-4 border-t border-l border-primary/40"></div>
+<div class="absolute bottom-0 right-0 w-4 h-4 border-b border-r border-primary/40"></div>
+</div>
+<!-- HUD System Insights -->
+<div class="bg-surface-container-high p-6 flex flex-col">
+<div class="flex justify-between items-center mb-6">
+<h2 class="font-headline text-lg font-bold tracking-tight text-secondary">System Insights</h2>
+<span class="material-symbols-outlined text-outline">visibility</span>
+</div>
+<div class="space-y-4 overflow-y-auto max-h-[220px] pr-2 custom-scrollbar">
+<div class="flex gap-4 group/insight cursor-default">
+<div class="text-[10px] font-mono text-outline pt-1">08:42</div>
+<div class="flex-1">
+<p class="text-[11px] leading-relaxed text-on-surface/80 group-hover/insight:text-on-surface transition-colors">
+<span class="text-tertiary">ZENITH</span> analyzed your morning meetings. Stress load predicted at 14% lower than baseline.
+                                    </p>
+</div>
+</div>
+<div class="flex gap-4 group/insight cursor-default">
+<div class="text-[10px] font-mono text-outline pt-1">07:15</div>
+<div class="flex-1 border-l border-outline-variant/30 pl-4">
+<p class="text-[11px] leading-relaxed text-on-surface/80">
+                                        Optimization suggestion: Morning sunlight exposure detected below threshold. Calibrating workspace lighting.
+                                    </p>
+</div>
+</div>
+<div class="flex gap-4 group/insight cursor-default">
+<div class="text-[10px] font-mono text-outline pt-1">04:00</div>
+<div class="flex-1">
+<p class="text-[11px] leading-relaxed text-on-surface/80">
+<span class="text-secondary">CHRONOS</span> indexed 45 new research items relevant to 'Project Launch'.
+                                    </p>
+</div>
+</div>
+<div class="flex gap-4 group/insight cursor-default opacity-50">
+<div class="text-[10px] font-mono text-outline pt-1">02:30</div>
+<div class="flex-1">
+<p class="text-[11px] leading-relaxed text-on-surface/80">
+                                        System maintenance completed. No anomalies detected in bio-feedback loop.
+                                    </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Sidebar Info/Action Panel -->
+<aside class="lg:col-span-4 space-y-6">
+<!-- Profile/System Quick Look -->
+<div class="bg-surface-container p-6 relative">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-16 h-16 bg-surface-variant relative">
+<img alt="System Avatar" class="w-full h-full object-cover grayscale" data-alt="Digital construct representing system AI core" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC4ZGcHBswynfcYa2tYFLd7hesuzSZZIJTP6v_WgOK-OeULF0WyZ6Il9dUrvewlkd4XSzILltPPzJRTKPtX90gdiDtwKKzGM1_3oZ_izTRQHtHqsbJ08cQ7Qa9rCCKr1bHorC-0767qzVjJUSltlPs-hh55EQKV28oXBjB-mV4Z8n78yhSZHGR6g8c_OyolFt0y0jYpwlyFS56gXzakCsk5wzZluo7A8YaU65VWFp9mqmykFnFGzLlzO9pvVEuXBs_HW-XPJt5ek4-a"/>
+<div class="absolute inset-0 border border-primary/20"></div>
+<div class="absolute -top-1 -right-1 w-3 h-3 bg-tertiary"></div>
+</div>
+<div>
+<h3 class="font-headline font-bold text-on-surface">SYSTEM_CORE_01</h3>
+<p class="font-mono text-[10px] text-tertiary">AUTH_LVL: OMEGA</p>
+</div>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center text-[11px] font-mono text-outline">
+<span>COGNITIVE_SYNC</span>
+<span class="text-primary">ACTIVE</span>
+</div>
+<div class="h-[2px] bg-surface-variant overflow-hidden">
+<div class="h-full bg-primary w-[92%]"></div>
+</div>
+<div class="flex justify-between items-center text-[11px] font-mono text-outline">
+<span>UPTIME_RELIABILITY</span>
+<span class="text-tertiary">99.998%</span>
+</div>
+<div class="h-[2px] bg-surface-variant overflow-hidden">
+<div class="h-full bg-tertiary w-[99%]"></div>
+</div>
+</div>
+<div class="mt-8 pt-6 border-t border-outline-variant/10">
+<button class="w-full bg-primary-dim text-on-primary py-3 font-headline font-black text-xs uppercase tracking-widest hover:bg-primary transition-all relative group overflow-hidden">
+<span class="relative z-10">INITIALIZE_FOCUS_MODE</span>
+<div class="absolute inset-0 bg-white/10 -translate-x-full group-hover:translate-x-0 transition-transform duration-500"></div>
+</button>
+</div>
+</div>
+<!-- Asset Card -->
+<div class="relative bg-surface-container-low overflow-hidden group">
+<img alt="Cyber Grid" class="w-full h-48 object-cover opacity-40 grayscale group-hover:scale-105 transition-transform duration-700" data-alt="Abstract cybernetic blue networking energy pattern" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzAPydYNTsCVvdZpbuqr3fmRGCG1EGv-aG0V93FFn7p6VhvBqPfdm6B4azC1B0OG4rFqfy0frDpkph5YoxsOv4dc5_GsFS-i8Ktddp7WWEmVKI959Fe18i013x6jYZ0t_VTXVjXn3kyJyfbJEtm6tpzJzNLwvP3HArQ0GTKuwnkX1QZp4wAHdK5x0JLDimRF_Zwd3n3xmfuA5hj6lpudiNV76zsQr14SLyLgypcWyI8pS8pUh7iuE1ILW-ckLvjKv2kql-ruYzhBvI"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background to-transparent"></div>
+<div class="absolute bottom-4 left-4">
+<span class="bg-secondary text-on-secondary px-2 py-0.5 text-[8px] font-black uppercase font-headline">Action Required</span>
+<h4 class="font-headline font-bold text-on-surface mt-1">Network Anomaly Detected</h4>
+<p class="text-[10px] font-mono text-outline">Layer 4 decryption bypass attempt...</p>
+</div>
+</div>
+<!-- Data Feed -->
+<div class="bg-surface-container-lowest p-4 border-l-2 border-secondary/40">
+<h5 class="font-mono text-[9px] uppercase tracking-[0.2em] text-secondary mb-3">Live_Data_Stream</h5>
+<div class="space-y-2">
+<div class="flex justify-between font-mono text-[9px]">
+<span class="text-outline">MEM_USE:</span>
+<span class="text-on-surface">12.4GB / 64GB</span>
+</div>
+<div class="flex justify-between font-mono text-[9px]">
+<span class="text-outline">THROUGHPUT:</span>
+<span class="text-on-surface">1.2 TB/S</span>
+</div>
+<div class="flex justify-between font-mono text-[9px]">
+<span class="text-outline">LOCATION:</span>
+<span class="text-on-surface">ZONE_04_CYBERSPACE</span>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- BottomNavBar -->
+<footer class="fixed bottom-0 w-full flex justify-around items-center px-10 z-50 bg-[#000000]/60 backdrop-blur-md h-8 border-t border-[#b0ff96]/10">
+<div class="flex items-center gap-2 text-[#b0ff96] animate-pulse">
+<span class="material-symbols-outlined text-xs">security</span>
+<span class="font-mono text-[9px] font-bold">STABILITY: 98.4%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-xs">trending_up</span>
+<span class="font-mono text-[9px] font-bold">SHIFT: +0.02%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-xs">speed</span>
+<span class="font-mono text-[9px] font-bold">LATENCY: 14MS</span>
+</div>
+</footer>
+</body></html>

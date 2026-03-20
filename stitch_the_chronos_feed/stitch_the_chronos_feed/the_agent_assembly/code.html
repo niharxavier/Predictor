@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>THE NEXUS - AGENT ASSEMBLY</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "error-dim": "#d7383b",
+                        "on-primary-fixed-variant": "#006262",
+                        "surface-container-lowest": "#000000",
+                        "inverse-surface": "#fcf8ff",
+                        "background": "#0e0e13",
+                        "surface": "#0e0e13",
+                        "secondary-fixed-dim": "#ffa6f3",
+                        "on-primary-container": "#005d5d",
+                        "on-background": "#f9f5fd",
+                        "tertiary-dim": "#2eef00",
+                        "on-error": "#490006",
+                        "on-tertiary-fixed": "#074600",
+                        "on-secondary-fixed": "#620061",
+                        "tertiary-fixed": "#32ff00",
+                        "on-primary-fixed": "#004343",
+                        "surface-bright": "#2c2b33",
+                        "on-secondary": "#400040",
+                        "tertiary": "#b0ff96",
+                        "primary-dim": "#00e6e6",
+                        "outline-variant": "#48474d",
+                        "on-error-container": "#ffa8a3",
+                        "primary": "#c1fffe",
+                        "primary-fixed-dim": "#00e6e6",
+                        "secondary-fixed": "#ffbdf3",
+                        "primary-fixed": "#00f5f5",
+                        "outline": "#76747b",
+                        "on-tertiary-container": "#0c5c00",
+                        "on-tertiary-fixed-variant": "#0f6700",
+                        "secondary-container": "#a900a9",
+                        "surface-container-high": "#1f1f26",
+                        "primary-container": "#00ffff",
+                        "on-surface-variant": "#acaab1",
+                        "tertiary-fixed-dim": "#2eef00",
+                        "tertiary-container": "#32ff00",
+                        "error": "#ff716c",
+                        "on-secondary-container": "#fff5f9",
+                        "secondary": "#ff51fa",
+                        "on-tertiary": "#0f6500",
+                        "surface-dim": "#0e0e13",
+                        "surface-container": "#19191f",
+                        "inverse-primary": "#006a6a",
+                        "inverse-on-surface": "#55545b",
+                        "on-surface": "#f9f5fd",
+                        "on-secondary-fixed-variant": "#920091",
+                        "on-primary": "#006767",
+                        "surface-variant": "#25252d",
+                        "surface-container-low": "#131319",
+                        "error-container": "#9f0519",
+                        "surface-tint": "#c1fffe",
+                        "secondary-dim": "#ff51fa",
+                        "surface-container-highest": "#25252d"
+                    },
+                    fontFamily: {
+                        "headline": ["Space Grotesk"],
+                        "body": ["Inter"],
+                        "label": ["Space Grotesk"]
+                    },
+                    borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-block;
+            line-height: 1;
+            text-transform: none;
+            letter-spacing: normal;
+            word-wrap: normal;
+            white-space: nowrap;
+            direction: ltr;
+        }
+        .scanline-bg {
+            background: linear-gradient(to bottom, transparent 50%, rgba(193, 255, 254, 0.05) 50%);
+            background-size: 100% 4px;
+        }
+        .glass-panel {
+            background: rgba(25, 25, 31, 0.6);
+            backdrop-filter: blur(20px);
+        }
+        .glow-cyan { filter: drop-shadow(0 0 8px rgba(193, 255, 254, 0.4)); }
+        .glow-magenta { filter: drop-shadow(0 0 8px rgba(255, 81, 250, 0.4)); }
+        .glow-lime { filter: drop-shadow(0 0 8px rgba(176, 255, 150, 0.4)); }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body selection:bg-primary selection:text-on-primary">
+<!-- TopAppBar -->
+<header class="fixed top-0 z-50 w-full flex justify-between items-center px-6 py-3 bg-[#0e0e13]/80 backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.5)] border-b border-[#c1fffe]/10">
+<div class="flex items-center gap-4">
+<span class="text-2xl font-black tracking-tighter text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.5)] font-headline">THE NEXUS</span>
+<div class="hidden md:flex gap-6 items-center">
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">Dashboard</span>
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all cursor-pointer">Oracle</span>
+<span class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#c1fffe] shadow-[0_0_10px_#c1fffe] border-b-2 border-[#c1fffe] pb-1">Agent Assembly</span>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2 text-[#c1fffe]">
+<span class="material-symbols-outlined text-xl">memory</span>
+<span class="material-symbols-outlined text-xl">sensors</span>
+<span class="material-symbols-outlined text-xl">potted_plant</span>
+</div>
+<div class="h-8 w-8 rounded-full border border-primary/30 overflow-hidden">
+<img alt="User Nexus ID" class="w-full h-full object-cover" data-alt="Cybernetic profile avatar of the user" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCgxqlg19KP174Itt_3ULGVHXR2U93lunM6rtnetXonO945CH65rf7xWCTTEi_qnfYZnqneIOpeAWPcoA1OMpirceP9vnr-iEw_Ttx_CcdD6tQQ5CrBpgl1tJDxqcLqSwVWp8I2tYlXyQ8Y3s_39sgo2VqLc85S92T4jI8-Rgwd77zyA2sVhs4ZR80qbVe2q-gjwSPHXUuwvg9YxIEqp1tG-L8GTOTJyZzthbM9JAyZoGlcmLOQC61uKUnzbvkeL7VG85_czdZEsckN"/>
+</div>
+</div>
+</header>
+<!-- SideNavBar -->
+<nav class="fixed left-0 top-0 h-full z-40 flex flex-col bg-[#131319]/90 backdrop-blur-2xl border-r border-[#48474d]/20 w-20 hover:w-64 transition-all duration-300 group overflow-hidden pt-20">
+<div class="flex-1 px-4 space-y-6">
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Dashboard</span>
+</div>
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0">
+<span class="material-symbols-outlined">flare</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Oracle</span>
+</div>
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer bg-gradient-to-r from-[#c1fffe]/20 to-transparent border-l-2 border-[#c1fffe] text-[#c1fffe]">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Agent Assembly</span>
+</div>
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0">
+<span class="material-symbols-outlined">timeline</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Chronos Feed</span>
+</div>
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Settings</span>
+</div>
+</div>
+<div class="p-4 border-t border-[#c1fffe]/5">
+<div class="flex items-center gap-4 p-2 transition-all cursor-pointer text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Diagnostics</span>
+</div>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="ml-20 pt-24 pb-12 px-8 min-h-screen grid grid-cols-12 gap-6 scanline-bg">
+<!-- Header Section -->
+<section class="col-span-12 mb-8 flex flex-col md:flex-row justify-between items-end gap-4 border-b border-outline-variant/20 pb-6">
+<div class="space-y-1">
+<div class="flex items-center gap-2 text-tertiary">
+<span class="h-2 w-2 bg-tertiary rounded-full animate-pulse shadow-[0_0_8px_#b0ff96]"></span>
+<span class="font-mono text-xs tracking-widest">SYSTEM_OS_ACTIVE // ASSEMBLY_READY</span>
+</div>
+<h1 class="font-headline text-5xl font-bold tracking-tight text-on-background uppercase">Agent Assembly</h1>
+</div>
+<div class="flex gap-4">
+<div class="text-right">
+<div class="text-outline text-[10px] font-mono uppercase">Sync status</div>
+<div class="text-primary font-mono text-sm">REALTIME_STABLE</div>
+</div>
+<div class="text-right">
+<div class="text-outline text-[10px] font-mono uppercase">Active threads</div>
+<div class="text-secondary font-mono text-sm">4,012_OPS/S</div>
+</div>
+</div>
+</section>
+<!-- Command Terminal (Central Top) -->
+<section class="col-span-12 lg:col-span-8 space-y-4">
+<div class="glass-panel border-l-2 border-primary p-6 relative group overflow-hidden">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-3xl pointer-events-none"></div>
+<div class="flex justify-between items-center mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">terminal</span>
+<span class="font-mono text-xs text-primary tracking-widest uppercase">Central Command Terminal</span>
+</div>
+<span class="font-mono text-[10px] text-outline">ID: TERM_04-99</span>
+</div>
+<div class="bg-surface-container-lowest p-4 border-b border-outline/30 focus-within:border-primary transition-colors group">
+<div class="flex items-center gap-3">
+<span class="text-primary font-mono text-lg animate-pulse">&gt;</span>
+<input class="bg-transparent border-none focus:ring-0 w-full font-mono text-primary placeholder:text-outline/50 uppercase tracking-widest" placeholder="Issue directive to agents..." type="text"/>
+</div>
+</div>
+<div class="mt-4 flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+<button class="px-4 py-1 border border-outline-variant/30 text-[10px] font-mono text-outline hover:border-primary hover:text-primary transition-all uppercase whitespace-nowrap">/optimize_all</button>
+<button class="px-4 py-1 border border-outline-variant/30 text-[10px] font-mono text-outline hover:border-primary hover:text-primary transition-all uppercase whitespace-nowrap">/reboot_zenith</button>
+<button class="px-4 py-1 border border-outline-variant/30 text-[10px] font-mono text-outline hover:border-primary hover:text-primary transition-all uppercase whitespace-nowrap">/query_oracle "market_trends"</button>
+</div>
+</div>
+<!-- Agent Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Card 1: Zenith -->
+<div class="surface-container-low p-6 border-r-4 border-secondary/40 relative group hover:border-secondary transition-all">
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1">
+<h3 class="font-headline text-2xl font-bold tracking-tighter text-secondary uppercase">Zenith</h3>
+<p class="font-mono text-[10px] text-outline-variant">COMMS_PROCESSOR_V2</p>
+</div>
+<div class="w-16 h-16 relative">
+<img alt="Zenith Avatar" class="w-full h-full object-cover grayscale brightness-125 glow-magenta" data-alt="Abstract magenta and violet energy swirl representing communication agent" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBWNRN93kQCvwo0zoafIpKIesJwNLXcWuGXO-9KsoYirMbUC4ET71MhHYSmdAqh4DO87auu2YhOBozfiQtj_UmFAw9m6Zd0NFyi68CpK0htc9r_xxyXuzUTUVZjF5DuFq-sQnkGUOKGNaQFmrgHVwcK9wqJOF7NFiVbxUZVwKWtWatisET4K7wJEjE-cC3VB17NJKdNYvNF18STfHbeg9GnJuJIrd8PXXuknqyiSQIkxcy8ridtHT2WtMqKwiIzPwcOgFeKCn3PfS89"/>
+<div class="absolute inset-0 border border-secondary/20"></div>
+</div>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono text-outline mb-1 uppercase">
+<span>Current Task</span>
+<span class="text-secondary">Active</span>
+</div>
+<div class="bg-surface-container-highest p-2 border-l border-secondary/50 font-mono text-xs text-on-surface">
+                                Analyzing 50 emails + Priority Filter
+                            </div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono text-outline uppercase">
+<span>Efficiency Level</span>
+<span>98.2%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full overflow-hidden">
+<div class="h-full bg-secondary w-[98.2%] shadow-[0_0_10px_#ff51fa]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 2: Chronos -->
+<div class="surface-container-low p-6 border-r-4 border-primary/40 relative group hover:border-primary transition-all">
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1">
+<h3 class="font-headline text-2xl font-bold tracking-tighter text-primary uppercase">Chronos</h3>
+<p class="font-mono text-[10px] text-outline-variant">SCHEDULER_LOGIC_UNIT</p>
+</div>
+<div class="w-16 h-16 relative">
+<img alt="Chronos Avatar" class="w-full h-full object-cover grayscale brightness-125 glow-cyan" data-alt="Geometric cyan light beams representing temporal scheduling agent" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCWBRnNT7ljlq0nut1nOEybtCLmSkHd7h9Feg5Co2Gl3oCp084RoTkj16GsiaiV58zMH_gaNFc0sPZDyAqvdrj6EpyDeQ-M-3XqpQLOUBDX0trxA64GB6mOrUVuWopdrK9obtRL8YlagpnkX8xffcOJTIb3Gy_UmfDcK2QGWuDnYXIzCVdEOAv6Zyx_-SR0s_y8Kua3ehJwF-ByhSfoI0Ap6xE86M_GLZ6GdxLXWzyAUxh8l1H-XKVZ4WQRghmEVKuFlr0r6ZoRL364"/>
+<div class="absolute inset-0 border border-primary/20"></div>
+</div>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono text-outline mb-1 uppercase">
+<span>Current Task</span>
+<span class="text-primary">Waiting</span>
+</div>
+<div class="bg-surface-container-highest p-2 border-l border-primary/50 font-mono text-xs text-on-surface">
+                                Optimizing Weekly Flow_v4
+                            </div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono text-outline uppercase">
+<span>Efficiency Level</span>
+<span>74.5%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full overflow-hidden">
+<div class="h-full bg-primary w-[74.5%] shadow-[0_0_10px_#c1fffe]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 3: Oracle -->
+<div class="surface-container-low p-6 border-r-4 border-tertiary/40 relative group hover:border-tertiary transition-all">
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1">
+<h3 class="font-headline text-2xl font-bold tracking-tighter text-tertiary uppercase">Oracle</h3>
+<p class="font-mono text-[10px] text-outline-variant">PREDICTIVE_MODALITY</p>
+</div>
+<div class="w-16 h-16 relative">
+<img alt="Oracle Avatar" class="w-full h-full object-cover grayscale brightness-125 glow-lime" data-alt="Green digital wave pattern representing predictive oracle agent" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCX0gNlOT9RKHQIoo55BRf9T9sH_Q-SHVwp-T7ifqNnTnFLxNa7Fb8pyil-to0AUK8iQVfARaK4E7hJsU090GdemA40fwqZeUtDhfr9XQVnHIORZVo7ac_LyMvhYmT4cVmB5Eat4503Ym7pZiYfs1TtY9YVeTr7Yc_15GSXQQTD6rciAMTa1r3JjeZN_6-PT5nSdKNnHD2O1qQM0ezl_q0BAkocTrkdOFdWNRkwKjMuMhiZtJq_QakBuWuXB5t3ed1jXQlOLMl5wRl3"/>
+<div class="absolute inset-0 border border-tertiary/20"></div>
+</div>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono text-outline mb-1 uppercase">
+<span>Current Task</span>
+<span class="text-tertiary">Processing</span>
+</div>
+<div class="bg-surface-container-highest p-2 border-l border-tertiary/50 font-mono text-xs text-on-surface">
+                                Calculating Yield Probabilities
+                            </div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono text-outline uppercase">
+<span>Efficiency Level</span>
+<span>100%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full overflow-hidden">
+<div class="h-full bg-tertiary w-full shadow-[0_0_10px_#b0ff96]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 4: Atlas -->
+<div class="surface-container-low p-6 border-r-4 border-outline/40 relative group hover:border-on-surface transition-all">
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1 opacity-50">
+<h3 class="font-headline text-2xl font-bold tracking-tighter text-on-surface uppercase">Atlas</h3>
+<p class="font-mono text-[10px] text-outline-variant">RESOURCE_LOADER</p>
+</div>
+<div class="w-16 h-16 relative grayscale opacity-30">
+<img alt="Atlas Avatar" class="w-full h-full object-cover" data-alt="Globe silhouette representing global resource loader" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCxIgQnh2P0EYtkKma78BBvnRsvFgGhqhSGElY9VmaegzX2Yu5-uSWHKyF4AG3e2kDR1VdYh9c9_X86jFCvf5eaN8uCmS-M2UHW-wBiNP7_w8Ub_ouoXWdOQRi8sdIstQwh678ui6wELoy-9yQT9px_2J8k9znW93Onx31uLlZ7LRxS21Z3cZTtSjv8J84E0J95QHODy_YLyYDqEoPRcMM5M9XU1V_-LQVJxzoRd6NiAOOYKRET4h_tBQDT--UOtcmwfw45UEFyargT"/>
+<div class="absolute inset-0 border border-outline/20"></div>
+</div>
+</div>
+<div class="space-y-4 opacity-50">
+<div>
+<div class="flex justify-between text-[10px] font-mono text-outline mb-1 uppercase">
+<span>Current Task</span>
+<span>Hibernating</span>
+</div>
+<div class="bg-surface-container-highest p-2 border-l border-outline/50 font-mono text-xs text-outline">
+                                NO_TASKS_QUEUED
+                            </div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono text-outline uppercase">
+<span>Efficiency Level</span>
+<span>0%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full overflow-hidden">
+<div class="h-full bg-outline w-0"></div>
+</div>
+</div>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-background/40 backdrop-blur-sm">
+<button class="px-6 py-2 bg-primary text-on-primary font-mono text-xs font-bold uppercase tracking-widest active:scale-95 duration-75">Initialize Agent</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Panel: Data Readouts -->
+<aside class="col-span-12 lg:col-span-4 space-y-6">
+<div class="surface-container-high p-6 border border-outline/10">
+<h4 class="font-headline text-sm font-bold text-primary mb-4 tracking-widest uppercase border-b border-primary/20 pb-2">Global System Metrics</h4>
+<div class="space-y-4">
+<div class="flex justify-between items-end border-b border-outline-variant/10 pb-2">
+<span class="font-mono text-[10px] text-outline uppercase">Neural Load</span>
+<span class="font-mono text-sm text-tertiary">42.8%</span>
+</div>
+<div class="flex justify-between items-end border-b border-outline-variant/10 pb-2">
+<span class="font-mono text-[10px] text-outline uppercase">Assembly Cohesion</span>
+<span class="font-mono text-sm text-primary">89.1%</span>
+</div>
+<div class="flex justify-between items-end border-b border-outline-variant/10 pb-2">
+<span class="font-mono text-[10px] text-outline uppercase">Uptime Cycle</span>
+<span class="font-mono text-sm text-secondary">00:14:52:03</span>
+</div>
+</div>
+<div class="mt-6 pt-4">
+<div class="w-full h-32 bg-surface-container-lowest border border-outline/10 relative overflow-hidden">
+<div class="absolute inset-0 scanline-bg opacity-30"></div>
+<!-- Simulated Chart -->
+<svg class="absolute bottom-0 left-0 w-full h-full" viewbox="0 0 100 50">
+<path d="M0 50 L10 40 L20 45 L30 20 L40 25 L50 5 L60 15 L70 10 L80 30 L90 20 L100 35" fill="none" stroke="#c1fffe" stroke-width="1"></path>
+</svg>
+<div class="absolute top-2 left-2 flex gap-1 items-center">
+<span class="h-1.5 w-1.5 bg-primary rounded-full animate-pulse"></span>
+<span class="text-[8px] font-mono text-primary uppercase">Live Thread Flux</span>
+</div>
+</div>
+</div>
+</div>
+<div class="surface-container-high p-6 border border-outline/10">
+<h4 class="font-headline text-sm font-bold text-secondary mb-4 tracking-widest uppercase border-b border-secondary/20 pb-2">Recent Logs</h4>
+<div class="space-y-3 font-mono text-[10px] uppercase">
+<div class="flex gap-2 text-outline">
+<span class="text-secondary">[12:44:01]</span>
+<span>Zenith: Message packet routed.</span>
+</div>
+<div class="flex gap-2 text-outline">
+<span class="text-secondary">[12:43:58]</span>
+<span>Oracle: Market prediction updated.</span>
+</div>
+<div class="flex gap-2 text-outline">
+<span class="text-tertiary">[12:43:45]</span>
+<span>System: Auto-optimization routine complete.</span>
+</div>
+<div class="flex gap-2 text-outline">
+<span class="text-error">[12:42:12]</span>
+<span>Chronos: Conflict detected in 'Focus Mode'. Resolving...</span>
+</div>
+<div class="flex gap-2 text-outline">
+<span class="text-secondary">[12:40:00]</span>
+<span>Assembly: New directive received via terminal.</span>
+</div>
+</div>
+</div>
+<!-- Kinetic Action Button -->
+<button class="w-full py-4 border border-tertiary bg-tertiary/5 text-tertiary font-headline font-bold uppercase tracking-[0.2em] group hover:bg-tertiary hover:text-on-tertiary transition-all relative overflow-hidden">
+<span class="relative z-10">Deploy New Agent</span>
+<div class="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-500 skew-x-12"></div>
+</button>
+</aside>
+</main>
+<!-- BottomNavBar -->
+<footer class="fixed bottom-0 w-full flex justify-around items-center px-10 z-50 bg-[#000000]/60 backdrop-blur-md border-t border-[#b0ff96]/10 h-8">
+<div class="flex items-center gap-2 text-[#b0ff96] animate-pulse">
+<span class="material-symbols-outlined text-xs">security</span>
+<span class="font-mono text-[9px] font-bold">STABILITY: 98.4%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-xs">trending_up</span>
+<span class="font-mono text-[9px] font-bold">SHIFT: +0.02%</span>
+</div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70">
+<span class="material-symbols-outlined text-xs">speed</span>
+<span class="font-mono text-[9px] font-bold">LATENCY: 14MS</span>
+</div>
+</footer>
+</body></html>

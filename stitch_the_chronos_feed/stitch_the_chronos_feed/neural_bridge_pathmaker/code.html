@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Neural Bridge Pathmaker</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "tertiary-fixed": "#32ff00",
+              "primary": "#c1fffe",
+              "on-tertiary-fixed-variant": "#0f6700",
+              "surface-container-highest": "#25252d",
+              "on-primary-container": "#005d5d",
+              "primary-fixed-dim": "#00e6e6",
+              "on-secondary-fixed": "#620061",
+              "inverse-on-surface": "#55545b",
+              "surface-dim": "#0e0e13",
+              "on-background": "#f9f5fd",
+              "on-surface-variant": "#acaab1",
+              "on-secondary-fixed-variant": "#920091",
+              "on-surface": "#f9f5fd",
+              "on-tertiary": "#0f6500",
+              "surface-container-lowest": "#000000",
+              "on-primary-fixed": "#004343",
+              "inverse-primary": "#006a6a",
+              "surface-tint": "#c1fffe",
+              "on-primary-fixed-variant": "#006262",
+              "tertiary-dim": "#2eef00",
+              "outline": "#76747b",
+              "primary-fixed": "#00f5f5",
+              "on-error": "#490006",
+              "tertiary-container": "#32ff00",
+              "surface-container-high": "#1f1f26",
+              "secondary-fixed": "#ffbdf3",
+              "secondary-container": "#a900a9",
+              "primary-dim": "#00e6e6",
+              "error-container": "#9f0519",
+              "inverse-surface": "#fcf8ff",
+              "error": "#ff716c",
+              "outline-variant": "#48474d",
+              "primary-container": "#00ffff",
+              "on-primary": "#006767",
+              "surface-variant": "#25252d",
+              "surface-container": "#19191f",
+              "error-dim": "#d7383b",
+              "surface": "#0e0e13",
+              "on-tertiary-container": "#0c5c00",
+              "surface-bright": "#2c2b33",
+              "secondary-dim": "#ff51fa",
+              "on-error-container": "#ffa8a3",
+              "tertiary-fixed-dim": "#2eef00",
+              "on-tertiary-fixed": "#074600",
+              "on-secondary-container": "#fff5f9",
+              "secondary-fixed-dim": "#ffa6f3",
+              "secondary": "#ff51fa",
+              "tertiary": "#b0ff96",
+              "on-secondary": "#400040",
+              "background": "#0e0e13",
+              "surface-container-low": "#131319"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Inter"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        vertical-align: middle;
+      }
+      body {
+        background-color: #0e0e13;
+        background-image: 
+          linear-gradient(rgba(118, 116, 123, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(118, 116, 123, 0.05) 1px, transparent 1px);
+        background-size: 24px 24px;
+        color: #f9f5fd;
+      }
+      .glass-panel {
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(72, 71, 77, 0.2);
+      }
+      .scanline {
+        background: linear-gradient(to bottom, transparent 50%, rgba(193, 255, 254, 0.02) 50%);
+        background-size: 100% 4px;
+      }
+      .bracket-corner::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0;
+        width: 12px; height: 12px;
+        border-top: 2px solid #c1fffe66;
+        border-left: 2px solid #c1fffe66;
+      }
+      .bracket-corner::after {
+        content: '';
+        position: absolute;
+        bottom: 0; right: 0;
+        width: 12px; height: 12px;
+        border-bottom: 2px solid #c1fffe66;
+        border-right: 2px solid #c1fffe66;
+      }
+    </style>
+</head>
+<body class="font-body selection:bg-primary selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="flex justify-between items-center w-full px-6 h-16 fixed top-0 z-50 bg-[#0e0e13]/80 backdrop-blur-xl bg-[#131319] border-b border-[#48474d]/20 shadow-[0_4px_20px_rgba(0,255,255,0.05)]">
+<div class="flex items-center gap-4">
+<span class="text-xl font-bold text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.4)] font-['Space_Grotesk'] tracking-widest uppercase">PATHWAY_OS_v1.0</span>
+<div class="h-4 w-px bg-outline/30 mx-2"></div>
+<span class="font-label text-xs tracking-[0.2em] text-primary">NEURAL_BRIDGE_SIM</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="hidden md:flex gap-8 items-center h-full">
+<a class="text-[#c1fffe] border-b-2 border-[#c1fffe] h-16 flex items-center px-2 font-label text-xs tracking-widest transition-all duration-150 hover:bg-[#c1fffe]/10" href="#">CORE_SIM</a>
+<a class="text-[#76747b] h-16 flex items-center px-2 font-label text-xs tracking-widest hover:bg-[#c1fffe]/10 hover:text-[#c1fffe] transition-all duration-150" href="#">PATH_GEN</a>
+<a class="text-[#76747b] h-16 flex items-center px-2 font-label text-xs tracking-widest hover:bg-[#c1fffe]/10 hover:text-[#c1fffe] transition-all duration-150" href="#">DATA_MINE</a>
+</div>
+<div class="flex items-center gap-4 ml-4">
+<span class="material-symbols-outlined text-[#c1fffe] hover:brightness-125 cursor-pointer active:scale-95 transition-all">settings_input_component</span>
+<span class="material-symbols-outlined text-[#c1fffe] hover:brightness-125 cursor-pointer active:scale-95 transition-all">sensors</span>
+<span class="material-symbols-outlined text-[#c1fffe] hover:brightness-125 cursor-pointer active:scale-95 transition-all">power_settings_new</span>
+</div>
+</div>
+</header>
+<!-- SideNavBar -->
+<nav class="fixed left-0 top-16 bottom-0 flex flex-col z-40 bg-[#131319]/60 backdrop-blur-2xl bg-gradient-to-r from-[#19191f] to-transparent w-20 md:w-64 border-r-0">
+<div class="p-6 border-b border-outline-variant/10">
+<div class="flex flex-col gap-1">
+<span class="font-mono text-[10px] tracking-tighter text-[#48474d] opacity-70">MODULE_SELECT</span>
+<span class="font-mono text-[10px] tracking-tighter text-tertiary">STATUS: OPTIMAL</span>
+</div>
+</div>
+<div class="flex-1 py-4 overflow-y-auto">
+<div class="space-y-1">
+<div class="bg-[#c1fffe]/10 text-[#c1fffe] border-l-4 border-[#c1fffe] shadow-[inset_10px_0_15px_-10px_rgba(193,255,254,0.3)] px-6 py-4 flex items-center gap-4 cursor-pointer translate-x-1 transition-transform">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">biotech</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">CORE_SIM</span>
+</div>
+<div class="text-[#48474d] opacity-70 px-6 py-4 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:bg-[#19191f] hover:text-[#ff51fa] hover:translate-x-1 transition-all">
+<span class="material-symbols-outlined">vital_signs</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">BIO_FEED</span>
+</div>
+<div class="text-[#48474d] opacity-70 px-6 py-4 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:bg-[#19191f] hover:text-[#ff51fa] hover:translate-x-1 transition-all">
+<span class="material-symbols-outlined">route</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">PATH_GEN</span>
+</div>
+<div class="text-[#48474d] opacity-70 px-6 py-4 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:bg-[#19191f] hover:text-[#ff51fa] hover:translate-x-1 transition-all">
+<span class="material-symbols-outlined">database</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">DATA_MINE</span>
+</div>
+<div class="text-[#48474d] opacity-70 px-6 py-4 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:bg-[#19191f] hover:text-[#ff51fa] hover:translate-x-1 transition-all">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">SYS_LOG</span>
+</div>
+</div>
+</div>
+<div class="p-4 border-t border-outline-variant/10">
+<div class="space-y-1">
+<div class="text-[#48474d] opacity-70 px-4 py-3 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:text-primary transition-all">
+<span class="material-symbols-outlined">memory</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">DIAGNOSTICS</span>
+</div>
+<div class="text-[#48474d] opacity-70 px-4 py-3 flex items-center gap-4 cursor-pointer hover:opacity-100 hover:text-primary transition-all">
+<span class="material-symbols-outlined">help_outline</span>
+<span class="font-mono text-[10px] tracking-tighter hidden md:block">HELP</span>
+</div>
+</div>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="ml-20 md:ml-64 mt-16 p-8 min-h-screen relative overflow-hidden">
+<!-- Header HUD -->
+<div class="flex justify-between items-end mb-12">
+<div class="max-w-2xl">
+<h1 class="font-headline text-5xl font-bold tracking-tight text-on-surface mb-2">NEURAL_BRIDGE_PATHMAKER</h1>
+<div class="flex items-center gap-4 text-outline font-mono text-xs">
+<span class="flex items-center gap-1"><span class="w-2 h-2 bg-tertiary rounded-full animate-pulse"></span> SYSTEM_STABLE</span>
+<span>|</span>
+<span>ITERATION_092</span>
+<span>|</span>
+<span>LATENCY: 14ms</span>
+</div>
+</div>
+<div class="hidden lg:block">
+<div class="glass-panel bg-surface-container/40 p-4 bracket-corner relative">
+<span class="font-mono text-[10px] text-primary block mb-1">PROBABILITY_SYNC</span>
+<div class="text-2xl font-headline font-bold text-primary">89.42%</div>
+</div>
+</div>
+</div>
+<!-- The Origin & The Apex Panels -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-center mb-16 relative">
+<!-- Connector Line (Visual Background) -->
+<div class="absolute top-1/2 left-0 w-full h-px bg-gradient-to-r from-primary via-secondary to-tertiary opacity-20 hidden xl:block -z-10"></div>
+<!-- Left Panel: Origin -->
+<div class="xl:col-span-4">
+<div class="glass-panel bg-surface-container-low/60 p-8 bracket-corner relative scanline">
+<div class="flex items-center gap-3 mb-6">
+<span class="material-symbols-outlined text-primary">trip_origin</span>
+<h2 class="font-headline text-lg font-bold tracking-widest text-primary">THE_ORIGIN</h2>
+</div>
+<label class="font-mono text-[10px] text-outline uppercase mb-2 block">CURRENT_CHOICE</label>
+<div class="relative">
+<input class="w-full bg-surface-container-lowest border-0 border-b-2 border-outline focus:border-primary focus:ring-0 text-on-surface font-mono py-4 px-0 transition-all text-sm" type="text" value="I start a new SaaS business"/>
+<span class="absolute right-0 bottom-4 material-symbols-outlined text-primary/40 text-sm">edit</span>
+</div>
+<div class="mt-6 flex justify-between">
+<div class="text-center">
+<span class="block font-mono text-[10px] text-outline">RISK_FACTOR</span>
+<span class="block font-headline font-bold text-secondary text-lg">HIGH</span>
+</div>
+<div class="text-center">
+<span class="block font-mono text-[10px] text-outline">RESOURCE_INIT</span>
+<span class="block font-headline font-bold text-primary text-lg">MINIMAL</span>
+</div>
+</div>
+</div>
+</div>
+<!-- The Bridge (Main Visual Pathway) -->
+<div class="xl:col-span-4 flex flex-col gap-6">
+<div class="flex justify-center items-center gap-4 relative">
+<div class="h-16 w-1 bg-gradient-to-b from-primary to-secondary hidden xl:block"></div>
+<div class="text-center px-4">
+<span class="font-mono text-[10px] text-secondary tracking-widest block mb-2">SIMULATION_ACTIVE</span>
+<div class="flex gap-1 justify-center">
+<div class="w-1 h-1 bg-secondary"></div>
+<div class="w-1 h-1 bg-secondary opacity-50"></div>
+<div class="w-1 h-1 bg-secondary opacity-20"></div>
+</div>
+</div>
+<div class="h-16 w-1 bg-gradient-to-b from-secondary to-tertiary hidden xl:block"></div>
+</div>
+</div>
+<!-- Right Panel: Apex -->
+<div class="xl:col-span-4">
+<div class="glass-panel bg-surface-container-low/60 p-8 bracket-corner relative scanline">
+<div class="flex items-center gap-3 mb-6">
+<span class="material-symbols-outlined text-tertiary">star</span>
+<h2 class="font-headline text-lg font-bold tracking-widest text-tertiary">THE_APEX</h2>
+</div>
+<label class="font-mono text-[10px] text-outline uppercase mb-2 block">DESIRED_ENDPOINT</label>
+<div class="relative">
+<input class="w-full bg-surface-container-lowest border-0 border-b-2 border-outline focus:border-tertiary focus:ring-0 text-on-surface font-mono py-4 px-0 transition-all text-sm" type="text" value="Financial Independence in 3 Years"/>
+<span class="absolute right-0 bottom-4 material-symbols-outlined text-tertiary/40 text-sm">target</span>
+</div>
+<div class="mt-6 flex justify-between">
+<div class="text-center">
+<span class="block font-mono text-[10px] text-outline">OUTCOME_VALUE</span>
+<span class="block font-headline font-bold text-primary text-lg">9.8/10</span>
+</div>
+<div class="text-center">
+<span class="block font-mono text-[10px] text-outline">FULFILLMENT</span>
+<span class="block font-headline font-bold text-tertiary text-lg">MAX</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- The Simulation Bridge Nodes -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16 relative">
+<!-- Node 01 -->
+<div class="glass-panel bg-surface-container-high/40 p-6 relative group hover:bg-surface-container-high transition-colors">
+<div class="absolute -top-3 left-4 bg-background px-2 border border-outline-variant/30 font-mono text-[10px] text-primary">NODE_01</div>
+<div class="flex items-start justify-between mb-4">
+<h3 class="font-headline font-bold text-lg leading-tight uppercase">Automate<br/>Lead Gen</h3>
+<span class="material-symbols-outlined text-primary/60" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono mb-1">
+<span class="text-outline">SUCCESS_PROB</span>
+<span class="text-tertiary">74%</span>
+</div>
+<div class="h-1 w-full bg-surface-container-highest">
+<div class="h-full bg-tertiary w-[74%] shadow-[0_0_8px_rgba(46,239,0,0.5)]"></div>
+</div>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">LIFE_FRICTION</span>
+<span class="text-primary uppercase tracking-tighter">LOW</span>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">ENERGY_COST</span>
+<span class="text-secondary uppercase tracking-tighter">HIGH</span>
+</div>
+</div>
+</div>
+<!-- Node 02 -->
+<div class="glass-panel bg-surface-container-high/40 p-6 relative group hover:bg-surface-container-high transition-colors border-secondary/30">
+<div class="absolute -top-3 left-4 bg-background px-2 border border-secondary/30 font-mono text-[10px] text-secondary">NODE_02</div>
+<div class="flex items-start justify-between mb-4">
+<h3 class="font-headline font-bold text-lg leading-tight uppercase">Hire Virtual<br/>Assistant</h3>
+<span class="material-symbols-outlined text-secondary/60" style="font-variation-settings: 'FILL' 1;">group</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono mb-1">
+<span class="text-outline">SUCCESS_PROB</span>
+<span class="text-secondary">42%</span>
+</div>
+<div class="h-1 w-full bg-surface-container-highest">
+<div class="h-full bg-secondary w-[42%] shadow-[0_0_8px_rgba(255,81,250,0.5)]"></div>
+</div>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">LIFE_FRICTION</span>
+<span class="text-secondary uppercase tracking-tighter">HIGH</span>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">ENERGY_COST</span>
+<span class="text-primary uppercase tracking-tighter">LOW</span>
+</div>
+</div>
+</div>
+<!-- Node 03 -->
+<div class="glass-panel bg-surface-container-high/40 p-6 relative group hover:bg-surface-container-high transition-colors">
+<div class="absolute -top-3 left-4 bg-background px-2 border border-outline-variant/30 font-mono text-[10px] text-primary">NODE_03</div>
+<div class="flex items-start justify-between mb-4">
+<h3 class="font-headline font-bold text-lg leading-tight uppercase">Scale via<br/>Content Engine</h3>
+<span class="material-symbols-outlined text-primary/60" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-[10px] font-mono mb-1">
+<span class="text-outline">SUCCESS_PROB</span>
+<span class="text-tertiary">89%</span>
+</div>
+<div class="h-1 w-full bg-surface-container-highest">
+<div class="h-full bg-tertiary w-[89%] shadow-[0_0_8px_rgba(46,239,0,0.5)]"></div>
+</div>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">LIFE_FRICTION</span>
+<span class="text-primary uppercase tracking-tighter">MED</span>
+</div>
+<div class="flex justify-between font-mono text-[10px]">
+<span class="text-outline">ENERGY_COST</span>
+<span class="text-secondary uppercase tracking-tighter">MAX</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Mirror Agent Insight Terminal -->
+<div class="glass-panel bg-surface-container-lowest/80 p-6 border-l-4 border-secondary/50 max-w-4xl">
+<div class="flex gap-6 items-start">
+<div class="w-16 h-16 bg-surface-container flex-shrink-0 relative overflow-hidden border border-secondary/30">
+<img alt="Mirror Me AI Avatar" class="w-full h-full object-cover grayscale brightness-125 contrast-125" data-alt="Cyberpunk stylized digital human avatar in neon lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyxkZz1vHt-XJXAFVGDtjxiC_8i16iGQJTmfU2KcvZ9-3BJ5EP-0RQf7setRLVU4mSGPAFup_YwAXtS-wq33yhy4k0-jkf_EKWC1vSagCGioRihK7BHPCLBkxTBiw7JN8EyBzp3NQuu-ARqlgf3rBGttC6KkXLMJY5kUBE1H6TcGBU4qQvooCjcAX0MxpeBpubeTfMCLUYkGdWDopD7Viv_FE_Ws6M23iVj4hlH887PDdxfkju0I6OFWD6VgBG8jwKUTJyI7tTrp8v"/>
+<div class="absolute inset-0 bg-secondary/10 mix-blend-color"></div>
+<div class="absolute inset-0 scanline opacity-40"></div>
+</div>
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-2">
+<span class="text-secondary font-mono text-[10px] tracking-widest font-bold">MIRROR_AGENT_v2.1</span>
+<span class="w-1.5 h-1.5 bg-secondary rounded-full"></span>
+<span class="text-outline font-mono text-[10px]">INSIGHT_MODULE_ON</span>
+</div>
+<p class="font-mono text-sm leading-relaxed text-on-surface">
+<span class="text-secondary">&gt;</span> Analysis: To bridge the gap, focus on high-leverage automation first. 
+                        Risk is concentrated in <span class="text-secondary font-bold">NODE_02</span> where human-reliance creates a bottleneck. 
+                        Simulation suggests <span class="text-primary">92%</span> path stability if <span class="text-tertiary">Node 01</span> is implemented prior to any hiring activity.
+                    </p>
+<div class="mt-4 flex gap-4">
+<button class="font-mono text-[10px] text-primary border border-primary/30 px-3 py-1 hover:bg-primary/10 transition-colors uppercase">Execute_Recalibration</button>
+<button class="font-mono text-[10px] text-outline border border-outline/30 px-3 py-1 hover:bg-outline/10 transition-colors uppercase">Dismiss_Insight</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Background Aesthetic Elements -->
+<div class="fixed top-[20%] right-[-50px] w-96 h-96 bg-primary/5 blur-[120px] -z-20 pointer-events-none"></div>
+<div class="fixed bottom-[10%] left-[10%] w-[500px] h-[500px] bg-secondary/5 blur-[150px] -z-20 pointer-events-none"></div>
+</main>
+</body></html>

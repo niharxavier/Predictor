@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  # OpenViking - Context Database
+  openviking:
+    build:
+      context: ./OpenViking
+      dockerfile: Dockerfile
+    container_name: predictor-openviking
+    ports:
+      - "1933:1933"  # HTTP API
+      - "1833:1833"  # AGFS
+    volumes:
+      - ./OpenViking/data:/app/data
+      - ./OpenViking/ov.conf:/app/ov.conf:ro
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    networks:
+      - predictor-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1933/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MiroFish - Prediction Engine
+  mirofish-backend:
+    build:
+      context: ./MiroFish
+      dockerfile: Dockerfile
+    container_name: predictor-mirofish
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./MiroFish/backend/uploads:/app/uploads
+    environment:
+      - LLM_API_KEY=${ANTHROPIC_API_KEY}
+      - LLM_BASE_URL=https://api.anthropic.com/v1
+      - LLM_MODEL_NAME=claude-3-5-sonnet-20241022
+      - OPENVIKING_BASE_URL=http://openviking:1933
+      - ZEP_API_KEY=unused-using-openviking-instead
+    depends_on:
+      - openviking
+    networks:
+      - predictor-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Integration Service
+  integration-service:
+    build:
+      context: ./integration-service
+      dockerfile: Dockerfile
+    container_name: predictor-integration
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./integration-service/uploads:/app/uploads
+      - ./integration-service/data:/app/data
+      - ./integration-service/credentials:/app/credentials
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENVIKING_BASE_URL=http://openviking:1933
+      - MIROFISH_BASE_URL=http://mirofish-backend:5001
+      - GMAIL_CLIENT_ID=${GMAIL_CLIENT_ID}
+      - GMAIL_CLIENT_SECRET=${GMAIL_CLIENT_SECRET}
+      - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
+      - NOTION_API_KEY=${NOTION_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - openviking
+      - mirofish-backend
+    networks:
+      - predictor-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: predictor-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - integration-service
+    networks:
+      - predictor-network
+    restart: unless-stopped
+
+networks:
+  predictor-network:
+    driver: bridge
+
+volumes:
+  openviking-data:
+  mirofish-uploads:
+  integration-data:

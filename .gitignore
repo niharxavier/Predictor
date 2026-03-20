@@ -1,0 +1,56 @@
+# Environment
+.env
+.env.local
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+.mypy_cache/
+*.so
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Uploads & generated data
+integration-service/uploads/
+MiroFish/backend/uploads/
+data/
+*.log
+nohup.out
+
+# Credentials & tokens
+credentials/tokens/
+credentials/gmail_token.json
+credentials/calendar_token.json
+*.pickle
+client_secret_*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Zip archives
+*.zip

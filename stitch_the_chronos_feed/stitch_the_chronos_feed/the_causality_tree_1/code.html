@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-secondary": "#400040",
+                        "background": "#0e0e13",
+                        "surface-container-low": "#131319",
+                        "tertiary": "#b0ff96",
+                        "tertiary-fixed-dim": "#2eef00",
+                        "on-secondary-container": "#fff5f9",
+                        "on-tertiary-fixed": "#074600",
+                        "secondary-fixed-dim": "#ffa6f3",
+                        "secondary": "#ff51fa",
+                        "surface": "#0e0e13",
+                        "on-tertiary-container": "#0c5c00",
+                        "surface-bright": "#2c2b33",
+                        "secondary-dim": "#ff51fa",
+                        "on-error-container": "#ffa8a3",
+                        "surface-container": "#19191f",
+                        "error-dim": "#d7383b",
+                        "surface-variant": "#25252d",
+                        "error": "#ff716c",
+                        "outline-variant": "#48474d",
+                        "on-primary": "#006767",
+                        "primary-container": "#00ffff",
+                        "tertiary-container": "#32ff00",
+                        "on-error": "#490006",
+                        "surface-container-high": "#1f1f26",
+                        "secondary-fixed": "#ffbdf3",
+                        "secondary-container": "#a900a9",
+                        "inverse-surface": "#fcf8ff",
+                        "primary-dim": "#00e6e6",
+                        "error-container": "#9f0519",
+                        "surface-tint": "#c1fffe",
+                        "on-primary-fixed-variant": "#006262",
+                        "tertiary-dim": "#2eef00",
+                        "outline": "#76747b",
+                        "primary-fixed": "#00f5f5",
+                        "surface-container-lowest": "#000000",
+                        "on-primary-fixed": "#004343",
+                        "inverse-primary": "#006a6a",
+                        "on-tertiary": "#0f6500",
+                        "surface-dim": "#0e0e13",
+                        "on-background": "#f9f5fd",
+                        "on-surface": "#f9f5fd",
+                        "on-surface-variant": "#acaab1",
+                        "on-secondary-fixed-variant": "#920091",
+                        "on-primary-container": "#005d5d",
+                        "primary-fixed-dim": "#00e6e6",
+                        "on-secondary-fixed": "#620061",
+                        "inverse-on-surface": "#55545b",
+                        "primary": "#c1fffe",
+                        "tertiary-fixed": "#32ff00",
+                        "surface-container-highest": "#25252d",
+                        "on-tertiary-fixed-variant": "#0f6700"
+                    },
+                    fontFamily: {
+                        "headline": ["Space Grotesk"],
+                        "body": ["Inter"],
+                        "label": ["Space Grotesk"]
+                    },
+                    borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .grid-bg {
+            background-image: 
+                linear-gradient(to right, rgba(193, 255, 254, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(193, 255, 254, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .scanline {
+            background: linear-gradient(to bottom, transparent 50%, rgba(193, 255, 254, 0.02) 50%);
+            background-size: 100% 4px;
+        }
+        .bloom-cyan { filter: drop-shadow(0 0 8px rgba(193, 255, 254, 0.4)); }
+        .bloom-magenta { filter: drop-shadow(0 0 8px rgba(255, 81, 250, 0.4)); }
+        .bloom-lime { filter: drop-shadow(0 0 8px rgba(176, 255, 150, 0.4)); }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body overflow-hidden">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-[#0e0e13]/80 backdrop-blur-xl border-b border-[#c1fffe]/10 flex justify-between items-center px-6 h-16 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+<div class="text-xl font-bold tracking-tighter text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.4)] font-headline">NEON_SCRIBE_OS</div>
+<nav class="hidden md:flex items-center space-x-8">
+<a class="text-[#c1fffe] border-b-2 border-[#c1fffe] font-['Space_Grotesk'] tracking-widest uppercase text-sm h-16 flex items-center" href="#">Causality_Tree</a>
+<a class="text-[#48474d] hover:text-[#ff51fa] hover:bg-[#c1fffe]/5 transition-all duration-300 font-['Space_Grotesk'] tracking-widest uppercase text-sm" href="#">Neural_Net</a>
+<a class="text-[#48474d] hover:text-[#ff51fa] hover:bg-[#c1fffe]/5 transition-all duration-300 font-['Space_Grotesk'] tracking-widest uppercase text-sm" href="#">Timeline_Flux</a>
+</nav>
+<div class="flex items-center space-x-4">
+<span class="material-symbols-outlined text-[#c1fffe] cursor-pointer hover:text-[#ff51fa]">settings</span>
+<span class="material-symbols-outlined text-[#c1fffe] cursor-pointer hover:text-[#ff51fa]">terminal</span>
+<span class="material-symbols-outlined text-[#c1fffe] cursor-pointer hover:text-[#ff51fa]">power_settings_new</span>
+</div>
+</header>
+<!-- SideNavBar (Left) -->
+<aside class="fixed left-0 top-16 h-[calc(100vh-64px)] w-20 hover:w-64 transition-all duration-500 z-40 group bg-[#131319]/90 backdrop-blur-md border-r border-[#c1fffe]/5 shadow-[10px_0_30px_rgba(0,0,0,0.3)] flex flex-col py-8 overflow-hidden">
+<div class="px-6 mb-8 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<div class="text-[#c1fffe] font-black font-mono text-sm">OPERATOR_01</div>
+<div class="text-[#76747b] text-[10px] uppercase tracking-wider font-mono">STATUS: SIMULATING</div>
+</div>
+<div class="flex flex-col flex-1">
+<div class="flex items-center px-6 py-4 text-[#76747b] hover:bg-[#ff51fa]/5 hover:text-[#ff51fa] transition-all duration-300 cursor-pointer">
+<span class="material-symbols-outlined">account_tree</span>
+<span class="ml-4 font-mono text-[10px] uppercase tracking-wider opacity-0 group-hover:opacity-100 whitespace-nowrap">Neural_Net</span>
+</div>
+<div class="flex items-center px-6 py-4 bg-[#c1fffe]/10 text-[#c1fffe] border-r-2 border-[#c1fffe] transition-all duration-300 cursor-pointer">
+<span class="material-symbols-outlined">mediation</span>
+<span class="ml-4 font-mono text-[10px] uppercase tracking-wider opacity-0 group-hover:opacity-100 whitespace-nowrap">Causality_Tree</span>
+</div>
+<div class="flex items-center px-6 py-4 text-[#76747b] hover:bg-[#ff51fa]/5 hover:text-[#ff51fa] transition-all duration-300 cursor-pointer">
+<span class="material-symbols-outlined">timeline</span>
+<span class="ml-4 font-mono text-[10px] uppercase tracking-wider opacity-0 group-hover:opacity-100 whitespace-nowrap">Timeline_Flux</span>
+</div>
+<div class="flex items-center px-6 py-4 text-[#76747b] hover:bg-[#ff51fa]/5 hover:text-[#ff51fa] transition-all duration-300 cursor-pointer">
+<span class="material-symbols-outlined">history_edu</span>
+<span class="ml-4 font-mono text-[10px] uppercase tracking-wider opacity-0 group-hover:opacity-100 whitespace-nowrap">Archive_Logs</span>
+</div>
+<div class="flex items-center px-6 py-4 text-[#76747b] hover:bg-[#ff51fa]/5 hover:text-[#ff51fa] transition-all duration-300 cursor-pointer">
+<span class="material-symbols-outlined">query_stats</span>
+<span class="ml-4 font-mono text-[10px] uppercase tracking-wider opacity-0 group-hover:opacity-100 whitespace-nowrap">System_Status</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="ml-20 pt-16 h-screen grid-bg relative overflow-hidden">
+<div class="absolute inset-0 scanline pointer-events-none opacity-20"></div>
+<!-- Background Bloom -->
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/5 blur-[120px] rounded-full pointer-events-none"></div>
+<div class="relative z-10 flex flex-col h-full">
+<!-- Central Input Terminal -->
+<div class="w-full max-w-2xl mx-auto mt-8 px-4">
+<div class="bg-surface-container-low border-b border-primary/20 p-1 flex items-center space-x-3">
+<span class="material-symbols-outlined text-primary text-sm bloom-cyan">terminal</span>
+<div class="flex-1 font-mono text-sm tracking-tight flex items-center">
+<span class="text-primary mr-2">nexus@root:~$</span>
+<input class="bg-transparent border-none text-on-surface focus:ring-0 w-full p-0" readonly="" type="text" value="I grind leetcode for 1 week"/>
+</div>
+<div class="flex space-x-1">
+<div class="w-2 h-2 bg-error rounded-full opacity-50"></div>
+<div class="w-2 h-2 bg-tertiary rounded-full opacity-50"></div>
+<div class="w-2 h-2 bg-primary rounded-full opacity-50"></div>
+</div>
+</div>
+</div>
+<!-- The Causality Tree Visualization -->
+<div class="flex-1 relative flex items-center justify-center">
+<!-- Root Node -->
+<div class="absolute top-1/4 flex flex-col items-center">
+<div class="w-32 h-10 border border-primary flex items-center justify-center bg-surface-container-high/60 backdrop-blur-md">
+<span class="font-label text-[10px] tracking-widest text-primary font-bold">START_ACTION</span>
+</div>
+<div class="h-16 w-px bg-gradient-to-b from-primary to-transparent"></div>
+</div>
+<!-- Tree SVG Connections (Static abstraction) -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none" viewbox="0 0 1000 600">
+<!-- Cyan Branch (Optimal) -->
+<path class="opacity-40" d="M500,200 L700,300 L850,250" fill="none" stroke="#c1fffe" stroke-width="2"></path>
+<!-- Magenta Branch (Stressful) -->
+<path class="opacity-40" d="M500,200 L300,350 L150,400" fill="none" stroke="#ff51fa" stroke-width="2"></path>
+<!-- Lime Branch (Productive) -->
+<path class="opacity-40" d="M500,200 L500,450 L650,550" fill="none" stroke="#b0ff96" stroke-width="2"></path>
+</svg>
+<!-- Floating Nodes (The Ripple Effects) -->
+<!-- FAANG Interview Node -->
+<div class="absolute right-[15%] top-[35%] flex flex-col items-center group">
+<div class="bg-surface-container-high/80 border border-primary p-3 backdrop-blur-xl hover:scale-105 transition-transform cursor-pointer">
+<div class="text-[9px] text-primary/60 font-mono mb-1">NODE_ID: 772-X</div>
+<div class="text-sm font-headline font-bold text-primary tracking-tight bloom-cyan">FAANG Interview Invite</div>
+<div class="mt-2 flex items-center space-x-2">
+<span class="w-2 h-2 bg-primary rounded-full animate-pulse"></span>
+<span class="text-[10px] font-mono text-primary/80">Probability: 24%</span>
+</div>
+</div>
+</div>
+<!-- Increased Proficiency Node -->
+<div class="absolute right-[30%] top-[55%] flex flex-col items-center group">
+<div class="bg-surface-container-high/80 border border-tertiary p-3 backdrop-blur-xl hover:scale-105 transition-transform cursor-pointer">
+<div class="text-[9px] text-tertiary/60 font-mono mb-1">NODE_ID: 441-A</div>
+<div class="text-sm font-headline font-bold text-tertiary tracking-tight bloom-lime">Technical Proficiency +30%</div>
+<div class="mt-2 flex items-center space-x-2">
+<span class="w-2 h-2 bg-tertiary rounded-full"></span>
+<span class="text-[10px] font-mono text-tertiary/80">Efficiency: Optimal</span>
+</div>
+</div>
+</div>
+<!-- Burnout Risk Node -->
+<div class="absolute left-[20%] top-[60%] flex flex-col items-center group">
+<div class="bg-surface-container-high/80 border border-secondary p-3 backdrop-blur-xl hover:scale-105 transition-transform cursor-pointer">
+<div class="text-[9px] text-secondary/60 font-mono mb-1">NODE_ID: 902-S</div>
+<div class="text-sm font-headline font-bold text-secondary tracking-tight bloom-magenta">Burnout Risk +15%</div>
+<div class="mt-2 flex items-center space-x-2">
+<span class="w-2 h-2 bg-secondary rounded-full"></span>
+<span class="text-[10px] font-mono text-secondary/80">Stress Level: High</span>
+</div>
+</div>
+</div>
+<!-- Delayed Launch Node -->
+<div class="absolute left-[35%] top-[40%] flex flex-col items-center group">
+<div class="bg-surface-container-high/80 border border-outline-variant p-3 backdrop-blur-xl hover:scale-105 transition-transform cursor-pointer">
+<div class="text-[9px] text-outline-variant/60 font-mono mb-1">NODE_ID: 112-L</div>
+<div class="text-sm font-headline font-bold text-on-surface/80 tracking-tight">Delayed Project Launch</div>
+<div class="mt-2 flex items-center space-x-2">
+<span class="w-2 h-2 bg-outline-variant rounded-full"></span>
+<span class="text-[10px] font-mono text-outline-variant/80">Impact: Moderate</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Sidebars & Info Layout -->
+<div class="absolute bottom-16 left-24 right-4 flex justify-between items-end pointer-events-none">
+<!-- Left Sidebar: Active Simulators -->
+<div class="w-64 space-y-4 pointer-events-auto">
+<div class="font-headline font-bold text-[10px] tracking-[0.2em] text-primary/50 mb-2 px-2">ACTIVE_SIMULATORS</div>
+<div class="bg-surface-container-low/60 backdrop-blur-md p-4 border-l-2 border-primary group hover:bg-surface-container transition-colors">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 flex items-center justify-center border border-primary/30">
+<span class="material-symbols-outlined text-primary text-sm">psychology</span>
+</div>
+<div>
+<div class="text-[11px] font-mono font-bold text-on-surface">COGNITIVE_AI_09</div>
+<div class="text-[9px] font-mono text-primary">PROCESSING_LOGIC...</div>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-low/60 backdrop-blur-md p-4 border-l-2 border-secondary group hover:bg-surface-container transition-colors">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 flex items-center justify-center border border-secondary/30">
+<span class="material-symbols-outlined text-secondary text-sm">biotech</span>
+</div>
+<div>
+<div class="text-[11px] font-mono font-bold text-on-surface">BIO_FEEDBACK_X</div>
+<div class="text-[9px] font-mono text-secondary">MONITORING_VITALS...</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Sidebar: Impact Metrics -->
+<div class="w-72 space-y-4 pointer-events-auto">
+<div class="bg-surface-container-high/90 backdrop-blur-xl p-6 border-r-2 border-primary shadow-[0_0_40px_rgba(0,0,0,0.5)]">
+<div class="font-headline font-bold text-[10px] tracking-[0.2em] text-primary mb-6">SIMULATED_IMPACT_METRICS</div>
+<div class="space-y-6">
+<!-- Metric 1 -->
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant">CAREER_STABILITY</span>
+<span class="text-tertiary">+12.4%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full relative">
+<div class="absolute h-full bg-tertiary w-[75%] bloom-lime"></div>
+</div>
+</div>
+<!-- Metric 2 -->
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant">HEALTH_INDEX</span>
+<span class="text-error">-8.2%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full relative">
+<div class="absolute h-full bg-error w-[40%]"></div>
+</div>
+</div>
+<!-- Metric 3 -->
+<div class="space-y-2">
+<div class="flex justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant">SOCIAL_CONNECTIVITY</span>
+<span class="text-secondary">-15.0%</span>
+</div>
+<div class="h-1 bg-surface-variant w-full relative">
+<div class="absolute h-full bg-secondary w-[25%] bloom-magenta"></div>
+</div>
+</div>
+</div>
+<div class="mt-8 pt-6 border-t border-outline-variant/30">
+<button class="w-full bg-primary-dim text-on-primary py-3 font-label text-[10px] font-bold tracking-[0.2em] flex items-center justify-center space-x-2 hover:bg-primary transition-colors">
+<span>EXECUTE_SEQUENCE</span>
+<span class="material-symbols-outlined text-sm">bolt</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<footer class="fixed bottom-0 w-full h-14 z-50 bg-[#0e0e13]/95 border-t border-[#b0ff96]/20 shadow-[0_-4px_20px_rgba(176,255,150,0.1)]">
+<div class="flex justify-around items-center max-w-3xl mx-auto h-full">
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-colors cursor-pointer group">
+<span class="material-symbols-outlined text-xl">keyboard</span>
+<span class="font-mono text-[9px] uppercase">Query_Terminal</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-xl">search</span>
+<span class="font-mono text-[9px] uppercase">Node_Inspector</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#b0ff96] scale-110 cursor-pointer">
+<span class="material-symbols-outlined text-xl">waves</span>
+<span class="font-mono text-[9px] uppercase">Ripple_Effect</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-xl">download</span>
+<span class="font-mono text-[9px] uppercase">Export_Data</span>
+</div>
+</div>
+</footer>
+</body></html>

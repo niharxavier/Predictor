@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NEON_SCRIBE_OS | DEPLOYMENT_PROGRESS</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@300;400;600&amp;family=Roboto+Mono&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "surface-dim": "#0e0e13",
+              "on-tertiary": "#0f6500",
+              "secondary-fixed-dim": "#ffa6f3",
+              "surface-container": "#19191f",
+              "on-primary-fixed": "#004343",
+              "primary-fixed": "#00f5f5",
+              "secondary": "#ff51fa",
+              "error-dim": "#d7383b",
+              "tertiary-fixed-dim": "#2eef00",
+              "on-secondary": "#400040",
+              "on-primary-container": "#005d5d",
+              "error": "#ff716c",
+              "secondary-container": "#a900a9",
+              "secondary-dim": "#ff51fa",
+              "on-tertiary-fixed": "#074600",
+              "surface-container-low": "#131319",
+              "tertiary": "#b0ff96",
+              "outline-variant": "#48474d",
+              "on-primary-fixed-variant": "#006262",
+              "secondary-fixed": "#ffbdf3",
+              "primary-container": "#00ffff",
+              "primary": "#c1fffe",
+              "on-secondary-container": "#fff5f9",
+              "surface-container-high": "#1f1f26",
+              "inverse-primary": "#006a6a",
+              "surface-variant": "#25252d",
+              "inverse-on-surface": "#55545b",
+              "tertiary-fixed": "#32ff00",
+              "on-error": "#490006",
+              "outline": "#76747b",
+              "surface": "#0e0e13",
+              "surface-tint": "#c1fffe",
+              "surface-container-lowest": "#000000",
+              "tertiary-fixed": "#32ff00",
+              "error-container": "#9f0519",
+              "inverse-surface": "#fcf8ff",
+              "on-tertiary-fixed-variant": "#0f6700",
+              "on-secondary-fixed-variant": "#920091",
+              "on-surface": "#f9f5fd",
+              "surface-container-highest": "#25252d",
+              "on-secondary-fixed": "#620061",
+              "on-error-container": "#ffa8a3",
+              "on-primary": "#006767",
+              "tertiary-dim": "#2eef00",
+              "on-tertiary-container": "#0c5c00",
+              "primary-fixed-dim": "#00e6e6",
+              "primary-dim": "#00e6e6",
+              "on-surface-variant": "#acaab1",
+              "surface-bright": "#2c2b33",
+              "on-background": "#f9f5fd",
+              "background": "#0e0e13"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Inter"],
+              "label": ["Space Grotesk"],
+              "mono": ["Roboto Mono"]
+            },
+            borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .scanline-overlay {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+        .neural-progress {
+            background: conic-gradient(from 0deg, #c1fffe 0%, #b0ff96 85%, transparent 85%);
+        }
+    </style>
+</head>
+<body class="bg-surface font-body text-on-surface selection:bg-primary selection:text-on-primary min-h-screen overflow-hidden">
+<!-- TopAppBar Shell -->
+<header class="fixed top-0 w-full z-50 bg-[#0e0e13]/80 backdrop-blur-xl border-b border-[#48474d]/20 flex justify-between items-center px-6 h-16">
+<div class="flex items-center gap-4">
+<span class="text-xl font-bold tracking-[0.2em] text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.4)] font-['Space_Grotesk'] uppercase">NEON_SCRIBE_OS</span>
+<div class="h-4 w-[1px] bg-outline-variant"></div>
+<span class="font-mono text-[10px] text-tertiary tracking-widest">DEPLOYMENT_ACTIVE</span>
+</div>
+<nav class="hidden md:flex items-center gap-8">
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-[#76747b] hover:text-[#ff51fa] transition-colors duration-200 text-xs" href="#">NETWORK</a>
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-[#c1fffe] border-b-2 border-[#c1fffe] transition-colors duration-200 text-xs" href="#">DEPLOY</a>
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-[#76747b] hover:text-[#ff51fa] transition-colors duration-200 text-xs" href="#">NODES</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="material-symbols-outlined text-[#76747b] hover:text-[#c1fffe] transition-colors">settings_input_component</button>
+<button class="material-symbols-outlined text-[#76747b] hover:text-[#c1fffe] transition-colors">sensors</button>
+<button class="material-symbols-outlined text-[#c1fffe] drop-shadow-[0_0_5px_rgba(193,255,254,0.5)]">terminal</button>
+</div>
+</header>
+<!-- SideNavBar Shell -->
+<aside class="fixed left-0 top-16 h-[calc(100vh-64px)] w-64 bg-[#131319]/90 backdrop-blur-md border-r border-[#48474d]/20 hidden md:flex flex-col py-4 z-40">
+<div class="px-6 mb-8">
+<div class="text-[#c1fffe] font-black font-mono text-sm">AGENT_ID_01</div>
+<div class="text-[#76747b] font-mono text-[10px] tracking-tighter">STATUS: INITIALIZING</div>
+</div>
+<div class="flex-1 space-y-1">
+<div class="flex items-center px-6 py-3 gap-3 text-[#76747b] hover:bg-[#19191f] hover:text-[#ff51fa] transition-all duration-150 ease-in-out cursor-pointer group font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">psychology</span>
+<span>NEURAL_LINK</span>
+</div>
+<div class="flex items-center px-6 py-3 gap-3 bg-[#c1fffe]/10 text-[#c1fffe] border-l-4 border-[#c1fffe] transition-all duration-150 ease-in-out cursor-pointer font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">sync_alt</span>
+<span>SYNC_PROTOCOLS</span>
+</div>
+<div class="flex items-center px-6 py-3 gap-3 text-[#76747b] hover:bg-[#19191f] hover:text-[#ff51fa] transition-all duration-150 ease-in-out cursor-pointer group font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">verified_user</span>
+<span>PERMISSIONS</span>
+</div>
+<div class="flex items-center px-6 py-3 gap-3 text-[#76747b] hover:bg-[#19191f] hover:text-[#ff51fa] transition-all duration-150 ease-in-out cursor-pointer group font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">segment</span>
+<span>LOG_STREAM</span>
+</div>
+<div class="flex items-center px-6 py-3 gap-3 text-[#76747b] hover:bg-[#19191f] hover:text-[#ff51fa] transition-all duration-150 ease-in-out cursor-pointer group font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">developer_board</span>
+<span>SYSTEM_DECODER</span>
+</div>
+</div>
+<div class="mt-auto border-t border-[#48474d]/20 pt-4">
+<div class="flex items-center px-6 py-3 gap-3 text-error hover:bg-error/10 transition-all duration-150 ease-in-out cursor-pointer font-mono text-xs tracking-tighter">
+<span class="material-symbols-outlined text-sm">power_settings_new</span>
+<span>TERMINATE</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="md:ml-64 pt-16 pb-16 md:pb-0 h-screen relative overflow-y-auto bg-surface-dim">
+<div class="scanline-overlay absolute inset-0 z-10 opacity-20"></div>
+<!-- Background Grid -->
+<div class="absolute inset-0 z-0 opacity-[0.03]" style="background-image: linear-gradient(#76747b 1px, transparent 1px), linear-gradient(90deg, #76747b 1px, transparent 1px); background-size: 24px 24px;"></div>
+<div class="relative z-20 p-6 md:p-10 max-w-7xl mx-auto grid grid-cols-12 gap-6">
+<!-- Left Panel: System Integrity -->
+<div class="col-span-12 lg:col-span-3 order-2 lg:order-1 flex flex-col gap-6">
+<div class="bg-surface-container-low p-5 relative border-l border-primary/20">
+<div class="flex justify-between items-center mb-4">
+<span class="text-xs font-mono text-outline uppercase tracking-widest">System Integrity</span>
+<span class="text-xs font-mono text-primary">98.2%</span>
+</div>
+<div class="h-48 flex items-end gap-1">
+<div class="flex-1 bg-primary/20 h-[80%]"></div>
+<div class="flex-1 bg-primary/40 h-[95%]"></div>
+<div class="flex-1 bg-primary/10 h-[60%]"></div>
+<div class="flex-1 bg-primary/60 h-[85%]"></div>
+<div class="flex-1 bg-primary h-[98%] shadow-[0_0_10px_rgba(193,255,254,0.3)]"></div>
+</div>
+<div class="mt-4 pt-4 border-t border-outline-variant/20">
+<div class="flex items-center gap-2 mb-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="text-[10px] font-mono text-on-surface-variant uppercase">CPU_CORE_STABLE</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="text-[10px] font-mono text-on-surface-variant uppercase">MEM_PAGE_VIRTUALIZED</span>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-low p-5 border-l border-secondary/20">
+<span class="text-xs font-mono text-outline uppercase tracking-widest block mb-4">Integrity Diagnostics</span>
+<div class="space-y-3">
+<div class="flex justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant">VOLTAGE_SPIKE</span>
+<span class="text-secondary">NONE</span>
+</div>
+<div class="h-1 bg-surface-variant">
+<div class="h-full bg-secondary w-1/4"></div>
+</div>
+<div class="flex justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant">BUFFER_DRIFT</span>
+<span class="text-primary">0.002ms</span>
+</div>
+<div class="h-1 bg-surface-variant">
+<div class="h-full bg-primary w-[5%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Center Panel: Neural Sync Progress -->
+<div class="col-span-12 lg:col-span-6 order-1 lg:order-2 flex flex-col items-center justify-center py-12">
+<div class="relative w-64 h-64 md:w-80 md:h-80 flex items-center justify-center">
+<!-- Progress Ring Outer -->
+<div class="absolute inset-0 rounded-full border border-outline-variant/30 scale-110"></div>
+<div class="absolute inset-0 rounded-full border-2 border-dashed border-primary/10 scale-125 animate-spin-slow" style="animation: spin 30s linear infinite;"></div>
+<!-- Progress Ring Main -->
+<div class="absolute inset-0 rounded-full neural-progress opacity-20"></div>
+<div class="absolute inset-4 rounded-full bg-surface-dim flex flex-col items-center justify-center border border-outline-variant/20 shadow-[inset_0_0_30px_rgba(0,0,0,0.5)]">
+<span class="text-5xl md:text-6xl font-headline font-bold text-primary tracking-tighter">85<span class="text-2xl">%</span></span>
+<span class="text-[10px] font-mono text-tertiary mt-2 tracking-[0.3em] uppercase">Neural_Sync</span>
+</div>
+<!-- HUD Brackets -->
+<div class="absolute -top-4 -left-4 w-8 h-8 border-t-2 border-l-2 border-primary"></div>
+<div class="absolute -top-4 -right-4 w-8 h-8 border-t-2 border-r-2 border-primary"></div>
+<div class="absolute -bottom-4 -left-4 w-8 h-8 border-b-2 border-l-2 border-primary"></div>
+<div class="absolute -bottom-4 -right-4 w-8 h-8 border-b-2 border-r-2 border-primary"></div>
+</div>
+<!-- Scrolling Log Section -->
+<div class="w-full mt-12 bg-surface-container-lowest/50 p-6 border border-outline-variant/20 backdrop-blur-sm">
+<div class="flex items-center gap-2 mb-4 border-b border-outline-variant/20 pb-2">
+<span class="material-symbols-outlined text-xs text-primary">data_object</span>
+<span class="text-[10px] font-mono text-primary uppercase font-bold tracking-widest">Deployment_Log_Stream</span>
+</div>
+<div class="h-40 font-mono text-[11px] space-y-2 overflow-hidden mask-fade-out">
+<div class="flex gap-4">
+<span class="text-outline">[14:22:01]</span>
+<span class="text-tertiary">INITIALIZING CORE_KERNEL... DONE</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:05]</span>
+<span class="text-on-surface">CALIBRATING PERSONALITY MATRIX... 88%</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:09]</span>
+<span class="text-primary-container">SYNCING WITH GMAIL_API... ESTABLISHED</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:12]</span>
+<span class="text-secondary">ESTABLISHING CAUSALITY LINKS... PENDING</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:14]</span>
+<span class="text-on-surface-variant animate-pulse">OPTIMIZING RESPONSE LATENCY...</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:16]</span>
+<span class="text-on-surface-variant">INJECTING COGNITIVE OVERLAYS...</span>
+</div>
+<div class="flex gap-4">
+<span class="text-outline">[14:22:18]</span>
+<span class="text-on-surface-variant">FETCHING PERCEPTION_VALS_V2...</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Panel: Life Stability -->
+<div class="col-span-12 lg:col-span-3 order-3 flex flex-col gap-6">
+<div class="bg-surface-container-low p-5 relative border-r border-tertiary/20 text-right">
+<div class="flex justify-between items-center mb-4 flex-row-reverse">
+<span class="text-xs font-mono text-outline uppercase tracking-widest">Life Impact</span>
+<span class="text-xs font-mono text-tertiary">HIGH_EFFICIENCY</span>
+</div>
+<div class="space-y-6 mt-4">
+<div>
+<div class="flex justify-between mb-2 text-[10px] font-mono">
+<span class="text-tertiary">COGNITIVE_LOAD</span>
+<span class="text-on-surface-variant">12% REDUCTION</span>
+</div>
+<div class="w-full h-1 bg-surface-variant">
+<div class="h-full bg-tertiary w-[88%] shadow-[0_0_8px_rgba(176,255,150,0.4)]"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between mb-2 text-[10px] font-mono">
+<span class="text-tertiary">TIME_RECOVERY</span>
+<span class="text-on-surface-variant">+4.2 HRS/DAY</span>
+</div>
+<div class="w-full h-1 bg-surface-variant">
+<div class="h-full bg-tertiary w-[65%]"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between mb-2 text-[10px] font-mono">
+<span class="text-tertiary">STRESS_DAMPING</span>
+<span class="text-on-surface-variant">ACTIVE</span>
+</div>
+<div class="w-full h-1 bg-surface-variant">
+<div class="h-full bg-tertiary w-[40%]"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-low p-5 border-r border-primary/20 flex flex-col items-end">
+<span class="text-xs font-mono text-outline uppercase tracking-widest block mb-4">Security Level</span>
+<div class="grid grid-cols-5 gap-1 w-full h-8">
+<div class="bg-primary shadow-[0_0_5px_#c1fffe]"></div>
+<div class="bg-primary shadow-[0_0_5px_#c1fffe]"></div>
+<div class="bg-primary shadow-[0_0_5px_#c1fffe]"></div>
+<div class="bg-primary/20"></div>
+<div class="bg-primary/20"></div>
+</div>
+<span class="text-[10px] font-mono text-on-surface-variant mt-2 uppercase">Protocol: AES_2048_NEON</span>
+</div>
+<button class="w-full py-4 border border-secondary/40 text-secondary font-headline font-bold text-xs tracking-[0.2em] uppercase hover:bg-secondary hover:text-on-secondary transition-all active:scale-95 group">
+<span class="group-hover:animate-pulse">Emergency_Halt</span>
+</button>
+</div>
+</div>
+</main>
+<!-- BottomNavBar Shell (Mobile Only) -->
+<footer class="md:hidden fixed bottom-0 w-full z-50 h-16 bg-[#0e0e13]/95 border-t border-[#48474d]/30 flex justify-around items-center px-4">
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-transform active:scale-95">
+<span class="material-symbols-outlined">grid_view</span>
+<span class="font-mono uppercase text-[10px]">DASHBOARD</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#b0ff96] drop-shadow-[0_0_5px_rgba(176,255,150,0.5)] transition-transform active:scale-95">
+<span class="material-symbols-outlined">rocket_launch</span>
+<span class="font-mono uppercase text-[10px]">DEPLOY</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-transform active:scale-95">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-mono uppercase text-[10px]">MONITOR</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#48474d] hover:text-[#c1fffe] transition-transform active:scale-95">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="font-mono uppercase text-[10px]">ARCHIVE</span>
+</div>
+</footer>
+<style>
+        .animate-spin-slow {
+            animation: spin 60s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .mask-fade-out {
+            -webkit-mask-image: linear-gradient(to top, transparent 0%, black 20%);
+            mask-image: linear-gradient(to top, transparent 0%, black 20%);
+        }
+    </style>
+</body></html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>THE NEXUS - ORACLE PREDICTION ENGINE</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "error-dim": "#d7383b",
+              "on-primary-fixed-variant": "#006262",
+              "surface-container-lowest": "#000000",
+              "inverse-surface": "#fcf8ff",
+              "background": "#0e0e13",
+              "surface": "#0e0e13",
+              "secondary-fixed-dim": "#ffa6f3",
+              "on-primary-container": "#005d5d",
+              "on-background": "#f9f5fd",
+              "tertiary-dim": "#2eef00",
+              "on-error": "#490006",
+              "on-tertiary-fixed": "#074600",
+              "on-secondary-fixed": "#620061",
+              "tertiary-fixed": "#32ff00",
+              "on-primary-fixed": "#004343",
+              "surface-bright": "#2c2b33",
+              "on-secondary": "#400040",
+              "tertiary": "#b0ff96",
+              "primary-dim": "#00e6e6",
+              "outline-variant": "#48474d",
+              "on-error-container": "#ffa8a3",
+              "primary": "#c1fffe",
+              "primary-fixed-dim": "#00e6e6",
+              "secondary-fixed": "#ffbdf3",
+              "primary-fixed": "#00f5f5",
+              "outline": "#76747b",
+              "on-tertiary-container": "#0c5c00",
+              "on-tertiary-fixed-variant": "#0f6700",
+              "secondary-container": "#a900a9",
+              "surface-container-high": "#1f1f26",
+              "primary-container": "#00ffff",
+              "on-surface-variant": "#acaab1",
+              "tertiary-fixed-dim": "#2eef00",
+              "tertiary-container": "#32ff00",
+              "error": "#ff716c",
+              "on-secondary-container": "#fff5f9",
+              "secondary": "#ff51fa",
+              "on-tertiary": "#0f6500",
+              "surface-dim": "#0e0e13",
+              "surface-container": "#19191f",
+              "inverse-primary": "#006a6a",
+              "inverse-on-surface": "#55545b",
+              "on-surface": "#f9f5fd",
+              "on-secondary-fixed-variant": "#920091",
+              "on-primary": "#006767",
+              "surface-variant": "#25252d",
+              "surface-container-low": "#131319",
+              "error-container": "#9f0519",
+              "surface-tint": "#c1fffe",
+              "secondary-dim": "#ff51fa",
+              "surface-container-highest": "#25252d"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Inter"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0px", "lg": "0px", "xl": "0px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body {
+            background-color: #0e0e13;
+            background-image: 
+                linear-gradient(rgba(118, 116, 123, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(118, 116, 123, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: #f9f5fd;
+        }
+        .glass-panel {
+            background: rgba(25, 25, 31, 0.6);
+            backdrop-filter: blur(12px);
+        }
+        .orb-gradient {
+            background: radial-gradient(circle at center, #c1fffe 0%, #00ffff 30%, transparent 70%);
+        }
+        .scanline {
+            background: repeating-linear-gradient(0deg, transparent, transparent 1px, rgba(193, 255, 254, 0.05) 2px);
+        }
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 24px;
+            background: #b0ff96;
+            cursor: pointer;
+            border-radius: 0px;
+            box-shadow: 0 0 10px #b0ff96;
+        }
+    </style>
+</head>
+<body class="font-body selection:bg-primary selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="fixed top-0 z-50 w-full bg-[#0e0e13]/80 backdrop-blur-xl flex justify-between items-center px-6 py-3 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+<div class="flex items-center gap-8">
+<span class="text-2xl font-black tracking-tighter text-[#c1fffe] drop-shadow-[0_0_8px_rgba(193,255,254,0.5)] font-headline">THE NEXUS</span>
+<nav class="hidden md:flex gap-6">
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all" href="#">SYSTEM</a>
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#c1fffe] shadow-[0_0_10px_#c1fffe] transition-all" href="#">ORACLE</a>
+<a class="font-['Space_Grotesk'] tracking-widest uppercase text-sm text-[#48474d] hover:text-[#ff51fa] hover:drop-shadow-[0_0_5px_#ff51fa] transition-all" href="#">ASSEMBLY</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-[#c1fffe] hover:text-[#ff51fa] transition-all cursor-pointer">memory</span>
+<span class="material-symbols-outlined text-[#c1fffe] hover:text-[#ff51fa] transition-all cursor-pointer">sensors</span>
+<div class="h-8 w-8 bg-surface-container-high border border-outline-variant flex items-center justify-center overflow-hidden">
+<img alt="User Nexus ID" class="w-full h-full object-cover" data-alt="Futuristic cybernetic avatar portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC_mIzcbrvYMbE62LGO142sjFH91gHtU_VOmUwhzF_DygQr9fmxoVrDnqg3zP0R8cr646G0JcmXOe_4lU6mdc1LhyAkBA2yQc_6Uc0RPGlFhFOeDhENZwp55j65ITSbIM-Ts5p0WPp7sFdRN8os4PBtKga_Ns_Q3yDUErew0XOt5-nZhKT1hQZSDSZcwjGbUGEpmFI0dTPg5XidEDzLrTQk1vHwRa3PDhJxfiljIudIoX0L9N8Nxog6M_JXlufbg74bdLk9swDT6SO7"/>
+</div>
+</div>
+<div class="absolute bottom-0 left-0 w-full bg-gradient-to-b from-[#c1fffe]/10 to-transparent h-[1px]"></div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-0 h-full z-40 flex flex-col bg-[#131319]/90 backdrop-blur-2xl w-20 hover:w-64 transition-all duration-300 border-r border-[#48474d]/20 group">
+<div class="p-6 pt-24 mb-8">
+<div class="flex items-center gap-4 overflow-hidden whitespace-nowrap">
+<div class="w-8 h-8 flex-shrink-0 bg-primary/20 flex items-center justify-center border border-primary/40">
+<span class="material-symbols-outlined text-primary text-sm">terminal</span>
+</div>
+<div class="group-hover:block hidden opacity-0 group-hover:opacity-100 transition-opacity">
+<div class="font-mono text-[10px] uppercase tracking-tighter text-primary">CORE_OS</div>
+<div class="font-mono text-[8px] uppercase tracking-tighter text-outline">v4.0.2_ACTIVE</div>
+</div>
+</div>
+</div>
+<nav class="flex-1 px-4 space-y-4">
+<div class="flex items-center gap-4 p-2 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0 cursor-pointer transition-all">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Dashboard</span>
+</div>
+<div class="flex items-center gap-4 p-2 bg-gradient-to-r from-[#c1fffe]/20 to-transparent border-l-2 border-[#c1fffe] text-[#c1fffe] cursor-pointer">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">flare</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Oracle</span>
+</div>
+<div class="flex items-center gap-4 p-2 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0 cursor-pointer transition-all">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Agent Assembly</span>
+</div>
+<div class="flex items-center gap-4 p-2 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0 cursor-pointer transition-all">
+<span class="material-symbols-outlined">timeline</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Chronos Feed</span>
+</div>
+<div class="flex items-center gap-4 p-2 text-[#76747b] grayscale hover:bg-[#19191f] hover:text-[#b0ff96] hover:grayscale-0 cursor-pointer transition-all">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Settings</span>
+</div>
+</nav>
+<div class="p-4 mb-12">
+<div class="flex items-center gap-4 p-2 text-[#76747b] hover:text-tertiary transition-colors cursor-pointer">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-mono text-[10px] uppercase tracking-tighter group-hover:block hidden">Diagnostics</span>
+</div>
+</div>
+</aside>
+<!-- Main Canvas -->
+<main class="ml-20 pt-20 pb-20 px-8 lg:px-12 max-w-[1600px] mx-auto min-h-screen">
+<!-- Header Section -->
+<header class="mb-12 flex justify-between items-end">
+<div>
+<div class="flex items-center gap-2 mb-2">
+<span class="h-2 w-2 bg-tertiary animate-pulse shadow-[0_0_8px_#b0ff96]"></span>
+<span class="font-mono text-[10px] text-tertiary tracking-widest uppercase">Simulation Mode: Active</span>
+</div>
+<h1 class="font-headline text-5xl md:text-7xl font-black uppercase tracking-tighter leading-none mb-4">
+                    Oracle Prediction <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Engine</span>
+</h1>
+<p class="font-mono text-xs text-outline-variant max-w-xl">
+                    [SYSTEM_MSG]: Adjust variables in the neural manifold to observe potential reality shifts. Predictive accuracy estimated at 99.8%.
+                </p>
+</div>
+<div class="hidden xl:block text-right">
+<div class="font-mono text-[10px] text-outline uppercase">Processing Node</div>
+<div class="font-headline text-2xl font-bold text-primary tracking-widest">X-99 NEURAL_CORE</div>
+</div>
+</header>
+<!-- The Choice Simulator Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<!-- Left: Variables Panel -->
+<section class="lg:col-span-4 space-y-6">
+<div class="glass-panel p-6 border border-outline-variant/20 relative overflow-hidden group">
+<div class="absolute top-0 right-0 p-2 opacity-20"><span class="material-symbols-outlined text-4xl">tune</span></div>
+<div class="flex items-center gap-2 mb-6">
+<span class="font-mono text-[10px] text-primary">01</span>
+<h2 class="font-headline font-bold uppercase tracking-wider text-sm">Input Variables</h2>
+</div>
+<div class="space-y-8">
+<div class="space-y-4">
+<div class="flex justify-between items-center">
+<label class="font-mono text-[10px] uppercase text-outline">Time Commitment</label>
+<span class="font-mono text-[10px] text-tertiary">72%</span>
+</div>
+<input class="w-full h-1 bg-surface-container-highest appearance-none custom-slider" type="range" value="72"/>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center">
+<label class="font-mono text-[10px] uppercase text-outline">Risk Tolerance</label>
+<span class="font-mono text-[10px] text-tertiary">35%</span>
+</div>
+<input class="w-full h-1 bg-surface-container-highest appearance-none custom-slider" type="range" value="35"/>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center">
+<label class="font-mono text-[10px] uppercase text-outline">Social Impact</label>
+<span class="font-mono text-[10px] text-tertiary">91%</span>
+</div>
+<input class="w-full h-1 bg-surface-container-highest appearance-none custom-slider" type="range" value="91"/>
+</div>
+</div>
+<div class="mt-10 border-t border-outline-variant/10 pt-6">
+<button class="w-full bg-primary-dim text-on-primary font-headline font-bold uppercase py-4 tracking-widest relative group transition-all active:scale-95 overflow-hidden">
+<span class="relative z-10">RE-CALCULATE MANIFOLD</span>
+<div class="absolute inset-0 scanline opacity-0 group-hover:opacity-100"></div>
+</button>
+</div>
+</div>
+<!-- Secondary Data Widget -->
+<div class="surface-container-low p-4 border-l-2 border-secondary/40 flex justify-between items-center">
+<div>
+<div class="font-mono text-[10px] text-outline uppercase">Anomaly Detection</div>
+<div class="font-headline font-bold text-lg text-secondary">0.002% DEVIATION</div>
+</div>
+<span class="material-symbols-outlined text-secondary animate-pulse">warning</span>
+</div>
+</section>
+<!-- Center: The Probability Shader -->
+<section class="lg:col-span-4 flex flex-col items-center justify-center py-12 lg:py-0 min-h-[400px]">
+<div class="relative w-80 h-80 flex items-center justify-center">
+<!-- The Orb Visualization -->
+<div class="absolute inset-0 orb-gradient opacity-20 blur-3xl animate-pulse"></div>
+<div class="absolute inset-4 border border-primary/20 rounded-full animate-spin-slow"></div>
+<div class="absolute inset-12 border-2 border-secondary/10 rounded-full"></div>
+<!-- Core Waveform Content -->
+<div class="relative z-10 flex flex-col items-center">
+<svg class="w-48 h-48 drop-shadow-[0_0_15px_#c1fffe]" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="45" stroke="#c1fffe" stroke-dasharray="1 3" stroke-width="0.5"></circle>
+<path d="M20 50 Q 35 20, 50 50 T 80 50" fill="none" stroke="#b0ff96" stroke-width="1.5">
+<animate attributename="d" dur="3s" repeatcount="indefinite" values="M20 50 Q 35 20, 50 50 T 80 50;M20 50 Q 35 80, 50 50 T 80 50;M20 50 Q 35 20, 50 50 T 80 50"></animate>
+</path>
+</svg>
+<div class="mt-4 text-center">
+<div class="font-mono text-[10px] text-outline uppercase tracking-[0.2em]">Stability Matrix</div>
+<div class="font-headline font-black text-4xl text-white">98.4<span class="text-primary text-xl">%</span></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Right: Prediction Comparison -->
+<section class="lg:col-span-4 space-y-6">
+<!-- Current Timeline -->
+<div class="surface-container p-6 relative border-r-2 border-outline-variant/20">
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1">
+<h3 class="font-headline font-bold text-xs uppercase text-outline">Baseline Profile</h3>
+<div class="font-headline font-black text-xl tracking-tight uppercase">Current Timeline</div>
+</div>
+<span class="font-mono text-[10px] bg-outline-variant/10 px-2 py-1 text-outline">ID: T-0</span>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center text-xs">
+<span class="text-outline-variant font-mono">Stress Levels</span>
+<span class="text-on-surface font-mono">MODERATE [4.2]</span>
+</div>
+<div class="w-full h-[2px] bg-surface-variant">
+<div class="bg-outline-variant h-full w-[42%]"></div>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-outline-variant font-mono">Net Worth</span>
+<span class="text-on-surface font-mono">1.2M CREDITS</span>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-outline-variant font-mono">Social Circles</span>
+<span class="text-on-surface font-mono">TIER-2 STABLE</span>
+</div>
+</div>
+</div>
+<!-- Simulated Timeline -->
+<div class="glass-panel p-6 relative border border-primary/20 shadow-[0_0_40px_rgba(193,255,254,0.1)]">
+<div class="absolute -top-3 -right-3 bg-tertiary text-on-tertiary px-3 py-1 font-mono text-[9px] font-bold">PROJECTED</div>
+<div class="flex justify-between items-start mb-6">
+<div class="space-y-1">
+<h3 class="font-headline font-bold text-xs uppercase text-primary">Simulated Outcome</h3>
+<div class="font-headline font-black text-xl tracking-tight uppercase">Simulated Timeline</div>
+</div>
+<span class="font-mono text-[10px] bg-primary/10 px-2 py-1 text-primary">ID: T-7</span>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center text-xs">
+<span class="text-primary font-mono">Stress Levels</span>
+<span class="text-tertiary font-mono">OPTIMAL [1.1]</span>
+</div>
+<div class="w-full h-[2px] bg-surface-variant">
+<div class="bg-tertiary h-full w-[11%]"></div>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-primary font-mono">Net Worth</span>
+<span class="text-white font-mono flex items-center gap-1">4.8M CREDITS <span class="material-symbols-outlined text-[10px] text-tertiary">trending_up</span></span>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-primary font-mono">Social Circles</span>
+<span class="text-white font-mono">TIER-1 ELITE</span>
+</div>
+</div>
+<div class="mt-6 flex gap-2">
+<div class="h-1 flex-1 bg-tertiary/20"></div>
+<div class="h-1 flex-1 bg-tertiary/60"></div>
+<div class="h-1 flex-1 bg-tertiary"></div>
+</div>
+</div>
+</section>
+</div>
+<!-- System Status Bento Footer -->
+<section class="mt-12 grid grid-cols-1 md:grid-cols-4 gap-4">
+<div class="surface-container-low p-4 flex gap-4 items-center">
+<div class="h-10 w-10 bg-primary/10 flex items-center justify-center border border-primary/20">
+<span class="material-symbols-outlined text-primary">hub</span>
+</div>
+<div>
+<div class="font-mono text-[9px] text-outline uppercase">Neural Load</div>
+<div class="font-headline font-bold text-sm">44.8 GFLOPS</div>
+</div>
+</div>
+<div class="surface-container-low p-4 flex gap-4 items-center">
+<div class="h-10 w-10 bg-secondary/10 flex items-center justify-center border border-secondary/20">
+<span class="material-symbols-outlined text-secondary">update</span>
+</div>
+<div>
+<div class="font-mono text-[9px] text-outline uppercase">Time Shift</div>
+<div class="font-headline font-bold text-sm">+34.2 YEARS</div>
+</div>
+</div>
+<div class="surface-container-low p-4 flex gap-4 items-center">
+<div class="h-10 w-10 bg-tertiary/10 flex items-center justify-center border border-tertiary/20">
+<span class="material-symbols-outlined text-tertiary">psychology</span>
+</div>
+<div>
+<div class="font-mono text-[9px] text-outline uppercase">Cognitive Sync</div>
+<div class="font-headline font-bold text-sm">MATCHED</div>
+</div>
+</div>
+<div class="surface-container p-4 flex gap-4 items-center justify-between group cursor-pointer hover:bg-surface-bright transition-all">
+<div>
+<div class="font-mono text-[9px] text-primary uppercase">Execute Choice</div>
+<div class="font-headline font-bold text-sm">COMMIT TIMELINE</div>
+</div>
+<span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<footer class="fixed bottom-0 w-full flex justify-around items-center px-10 z-50 border-t border-[#b0ff96]/10 bg-[#000000]/60 backdrop-blur-md h-8">
+<div class="flex items-center gap-2 text-[#b0ff96] animate-pulse font-mono text-[9px] font-bold">
+<span class="material-symbols-outlined text-[14px]">security</span>
+            STABILITY: 98.4%
+        </div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70 font-mono text-[9px] font-bold">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+            SHIFT: +0.02%
+        </div>
+<div class="flex items-center gap-2 text-[#b0ff96]/70 font-mono text-[9px] font-bold">
+<span class="material-symbols-outlined text-[14px]">speed</span>
+            LATENCY: 14MS
+        </div>
+</footer>
+</body></html>
