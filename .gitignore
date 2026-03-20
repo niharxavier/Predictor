@@ -1,9 +1,14 @@
-# Environment
+# ── Environment / Secrets ──────────────────────────────────────────────────────
 .env
 .env.local
 *.env
+integration-service/credentials/
+client_secret_*.json
 
-# Python
+# ── Claude Code (local dev tool) ───────────────────────────────────────────────
+.claude/
+
+# ── Python ─────────────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *.pyo
@@ -20,7 +25,7 @@ build/
 .mypy_cache/
 *.so
 
-# Node / Next.js
+# ── Node / Next.js ─────────────────────────────────────────────────────────────
 node_modules/
 .next/
 out/
@@ -28,30 +33,22 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Uploads & generated data
+# ── Generated data / uploads / logs ────────────────────────────────────────────
 integration-service/uploads/
 MiroFish/backend/uploads/
 data/
 *.log
 nohup.out
 
-# Credentials & tokens
-credentials/tokens/
-credentials/gmail_token.json
-credentials/calendar_token.json
-*.pickle
-client_secret_*.json
-
-# IDE
+# ── IDE ────────────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# OS
+# ── OS ─────────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
 
-# Zip archives
+# ── Archives ───────────────────────────────────────────────────────────────────
 *.zip
-integration-service/credentials/
