@@ -54,3 +54,4 @@ Thumbs.db
 
 # Zip archives
 *.zip
+integration-service/credentials/
