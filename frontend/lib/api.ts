@@ -67,6 +67,7 @@ export interface PredictionResponse {
 export interface SimulationStatus {
   simulation_id: string;
   status: string;
+  message?: string;
   current_round?: number;
   total_rounds?: number;
   progress_percent?: number;
@@ -82,6 +83,14 @@ export interface SimulationResults {
   agents?: any[];
   timeline?: any[];
   context_used?: any;
+}
+
+export interface SimulationListItem {
+  simulation_id: string;
+  query: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export async function createPrediction(
@@ -103,6 +112,10 @@ export async function getPredictionResults(
   simulationId: string
 ): Promise<SimulationResults> {
   return fetchAPI(`/api/predict/${simulationId}/results`);
+}
+
+export async function listSimulations(): Promise<{ simulations: SimulationListItem[] }> {
+  return fetchAPI("/api/predict/list");
 }
 
 // Voice API

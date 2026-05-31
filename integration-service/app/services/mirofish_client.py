@@ -7,6 +7,7 @@ import asyncio
 import logging
 import httpx
 import io
+import os
 from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -18,8 +19,8 @@ TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 class MiroFishClient:
     """Client for the MiroFish prediction engine."""
 
-    def __init__(self, base_url: str = MIROFISH_BASE):
-        self.base_url = base_url.rstrip("/")
+    def __init__(self, base_url: Optional[str] = None):
+        self.base_url = (base_url or os.getenv("MIROFISH_BASE_URL", MIROFISH_BASE)).rstrip("/")
 
     # ------------------------------------------------------------------
     # Step 1 – generate ontology from a text document
@@ -41,7 +42,10 @@ class MiroFishClient:
                 files=files,
                 data=data,
             )
-            r.raise_for_status()
+            if r.is_error:
+                raise RuntimeError(
+                    f"Ontology generation HTTP {r.status_code}: {r.text}"
+                )
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Ontology generation failed: {body.get('error')}")
@@ -63,7 +67,8 @@ class MiroFishClient:
                 f"{self.base_url}/api/graph/build",
                 json={"project_id": project_id},
             )
-            r.raise_for_status()
+            if r.is_error:
+                raise RuntimeError(f"Graph build start HTTP {r.status_code}: {r.text}")
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Graph build start failed: {body.get('error')}")
@@ -86,7 +91,8 @@ class MiroFishClient:
                 f"{self.base_url}/api/simulation/create",
                 json={"project_id": project_id, "graph_id": graph_id},
             )
-            r.raise_for_status()
+            if r.is_error:
+                raise RuntimeError(f"Simulation create HTTP {r.status_code}: {r.text}")
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Simulation create failed: {body.get('error')}")
@@ -106,7 +112,8 @@ class MiroFishClient:
                 f"{self.base_url}/api/simulation/prepare",
                 json={"simulation_id": simulation_id},
             )
-            r.raise_for_status()
+            if r.is_error:
+                raise RuntimeError(f"Simulation prepare HTTP {r.status_code}: {r.text}")
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Simulation prepare failed: {body.get('error')}")
@@ -131,7 +138,8 @@ class MiroFishClient:
                 f"{self.base_url}/api/simulation/start",
                 json={"simulation_id": simulation_id, "platform": "reddit", "max_rounds": 10},
             )
-            r.raise_for_status()
+            if r.is_error:
+                raise RuntimeError(f"Simulation start HTTP {r.status_code}: {r.text}")
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Simulation start failed: {body.get('error')}")

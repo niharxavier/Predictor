@@ -51,8 +51,16 @@ async function bootstrapUser(accessToken: string) {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  // Guard so bootstrap runs at most once per browser session.
-  const bootstrappedRef = useRef(false);
+  // Guard so bootstrap runs at most once per signed-in user in this browser tab.
+  const bootstrappedUserRef = useRef<string | null>(null);
+
+  const bootstrapSession = useCallback((activeSession: Session | null) => {
+    if (!activeSession?.access_token || !activeSession.user?.id) return;
+    if (bootstrappedUserRef.current === activeSession.user.id) return;
+
+    bootstrappedUserRef.current = activeSession.user.id;
+    void bootstrapUser(activeSession.access_token);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -61,23 +69,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       setSession(data.session);
       setLoading(false);
+      bootstrapSession(data.session);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
       setLoading(false);
 
-      // Provision the OpenViking user exactly once after a fresh sign-in.
-      if (
-        event === "SIGNED_IN" &&
-        newSession?.access_token &&
-        !bootstrappedRef.current
-      ) {
-        bootstrappedRef.current = true;
-        void bootstrapUser(newSession.access_token);
+      // Provision the OpenViking user when Supabase signs in or restores a
+      // session from the OAuth redirect URL.
+      if (newSession) {
+        bootstrapSession(newSession);
       }
       if (event === "SIGNED_OUT") {
-        bootstrappedRef.current = false;
+        bootstrappedUserRef.current = null;
       }
     });
 
@@ -85,7 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [bootstrapSession]);
 
   const signInWithGoogle = useCallback(async () => {
     await supabase.auth.signInWithOAuth({

@@ -40,9 +40,9 @@ services:
     volumes:
       - ./MiroFish/backend/uploads:/app/uploads
     environment:
-      - LLM_API_KEY=${ANTHROPIC_API_KEY}
-      - LLM_BASE_URL=https://api.anthropic.com/v1
-      - LLM_MODEL_NAME=claude-3-5-sonnet-20241022
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      - LLM_MODEL_NAME=${LLM_MODEL_NAME}
       - OPENVIKING_BASE_URL=http://openviking:1933
       - ZEP_API_KEY=unused-using-openviking-instead
     depends_on:
@@ -101,13 +101,19 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /backend
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        INTERNAL_API_URL: http://integration-service:8000
     container_name: predictor-frontend
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=/backend
       - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
       - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      - INTERNAL_API_URL=http://integration-service:8000
     depends_on:
       - integration-service
     networks:

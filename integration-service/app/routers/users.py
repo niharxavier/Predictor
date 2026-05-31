@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -21,6 +22,14 @@ from app.services import openviking_admin, supabase_client
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _existing_response(row: dict) -> dict:
+    return {
+        "provisioned": False,
+        "account_id": row["account_id"],
+        "ov_user_id": row["ov_user_id"],
+    }
 
 
 @router.get("/me")
@@ -45,11 +54,7 @@ async def bootstrap(user: AuthedUser = Depends(require_user)):
     """
     existing = supabase_client.get_openviking_key(user.id)
     if existing:
-        return {
-            "provisioned": False,
-            "account_id": existing["account_id"],
-            "ov_user_id": existing["ov_user_id"],
-        }
+        return _existing_response(existing)
 
     account_id = os.getenv("OPENVIKING_ACCOUNT_ID", "predictor")
 
@@ -62,15 +67,43 @@ async def bootstrap(user: AuthedUser = Depends(require_user)):
     try:
         user_key = await openviking_admin.register_user(account_id, user.id)
     except openviking_admin.OpenVikingAdminError as e:
-        logger.error("register_user failed: %s", e)
-        raise HTTPException(status_code=502, detail="OpenViking user provisioning failed")
+        # Multiple browser auth events can race on first load. If another
+        # request created the OpenViking user and persisted the key first,
+        # return that row instead of failing the caller.
+        if "ALREADY_EXISTS" in str(e):
+            for _ in range(5):
+                existing = supabase_client.get_openviking_key(user.id)
+                if existing:
+                    return _existing_response(existing)
+                await asyncio.sleep(0.2)
 
-    supabase_client.insert_openviking_key(
-        user_id=user.id,
-        account_id=account_id,
-        ov_user_id=user.id,
-        user_key=user_key,
-    )
+            try:
+                user_key = await openviking_admin.regenerate_user_key(
+                    account_id, user.id
+                )
+            except openviking_admin.OpenVikingAdminError as regen_error:
+                logger.error("regenerate_user_key failed: %s", regen_error)
+                raise HTTPException(
+                    status_code=502,
+                    detail="OpenViking user provisioning failed",
+                )
+        else:
+            logger.error("register_user failed: %s", e)
+            raise HTTPException(status_code=502, detail="OpenViking user provisioning failed")
+
+    try:
+        supabase_client.insert_openviking_key(
+            user_id=user.id,
+            account_id=account_id,
+            ov_user_id=user.id,
+            user_key=user_key,
+        )
+    except Exception as e:
+        existing = supabase_client.get_openviking_key(user.id)
+        if existing:
+            return _existing_response(existing)
+        logger.error("insert_openviking_key failed: %s", e)
+        raise HTTPException(status_code=502, detail="OpenViking key persistence failed")
 
     return {
         "provisioned": True,

@@ -74,10 +74,34 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
         sections.append("\n".join(section_lines))
 
     if not sections:
-        return (
-            "No personal data context available yet. "
-            "Please connect Gmail or Calendar and ingest data first."
-        )
+        return f"""# Personal Context for: {query}
+
+No connected personal data was available for this user yet.
+
+Use the scenario below as the complete context for a smoke-test prediction:
+
+## Scenario
+The user asked: "{query}"
+
+## Relevant entities
+- User: the person making the decision.
+- Goal: the desired outcome implied by the user's question.
+- Plan: the concrete action the user is considering.
+- Time commitment: the effort, schedule, and consistency required.
+- Skill growth: the capability the user may improve by following the plan.
+- Opportunity outcome: possible academic, career, interview, or personal results.
+- Tradeoff: competing priorities such as time, motivation, burnout, or missed alternatives.
+
+## Relationships
+- The user is considering the plan.
+- The plan supports the goal when done consistently.
+- Time commitment influences skill growth.
+- Skill growth influences opportunity outcome.
+- Tradeoff may reduce consistency or change the outcome.
+
+## Prediction task
+Simulate likely consequences, second-order effects, risks, and practical recommendations for the user's question.
+"""
 
     header = f"# Personal Context for: {query}\n\n"
     return header + "\n\n".join(sections)

@@ -455,6 +455,27 @@ def build_graph():
                     )
                 
                 builder._wait_for_episodes(episode_uuids, wait_progress_callback)
+
+                task_manager.update_task(
+                    task_id,
+                    message="Extracting entities and relationships...",
+                    progress=90
+                )
+
+                def extraction_progress_callback(msg, progress_ratio):
+                    progress = 90 + int(progress_ratio * 5)  # 90% - 95%
+                    task_manager.update_task(
+                        task_id,
+                        message=msg,
+                        progress=progress
+                    )
+
+                builder._extract_entities(
+                    graph_id,
+                    chunks,
+                    ontology,
+                    progress_callback=extraction_progress_callback
+                )
                 
                 # 获取图谱数据
                 task_manager.update_task(
