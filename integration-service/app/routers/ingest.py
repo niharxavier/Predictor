@@ -1,271 +1,179 @@
 """
-Data Ingestion Router
-Endpoints for ingesting data from external sources
+Ingestion router - handles data ingestion from various sources
+Ingests data into OpenViking context database.
+
+Every route requires a valid Supabase JWT. Fetched documents are stored under
+the caller's OpenViking namespace (per-user key), and each run is recorded in
+the Supabase `ingestion_jobs` table.
+
+NOTE: the source connectors (Gmail/Slack/Notion/Calendar) still read OAuth
+tokens from local files keyed to a single account — the multi-tenant connector
+rewrite (per-user tokens from Supabase `oauth_tokens`) is a separate follow-up.
+Until then, the *storage* side is per-user but the *fetch* side is shared.
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Request
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+from fastapi import APIRouter, HTTPException, Depends
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any, Awaitable, Callable
 import logging
 
+from app.security import AuthedUser, require_user
+from app.services import supabase_client
 from app.connectors.gmail import GmailConnector
 from app.connectors.slack import SlackConnector
 from app.connectors.notion import NotionConnector
 from app.connectors.calendar import CalendarConnector
+from app.services.openviking_client import OpenVikingClient
 
 logger = logging.getLogger(__name__)
-
 router = APIRouter()
 
 
-class EmailIngestRequest(BaseModel):
-    """Request to ingest emails"""
-    max_results: int = 100
-    query: Optional[str] = None  # Gmail search query (e.g., "is:unread" or "from:boss@company.com")
-    days_back: Optional[int] = 30
-
-
-class SlackIngestRequest(BaseModel):
-    """Request to ingest Slack messages"""
-    channels: Optional[List[str]] = None  # Specific channel IDs, or None for all
-    days_back: Optional[int] = 30
-    include_threads: bool = True
-
-
-class NotionIngestRequest(BaseModel):
-    """Request to ingest Notion pages"""
-    database_ids: Optional[List[str]] = None  # Specific databases, or None for all accessible
-    include_archived: bool = False
-
-
-class CalendarIngestRequest(BaseModel):
-    """Request to ingest calendar events"""
-    calendar_ids: Optional[List[str]] = None  # Specific calendars, or None for primary
-    days_back: int = 30
-    days_forward: int = 30
-
-
 class IngestResponse(BaseModel):
-    """Response from ingestion"""
     status: str
     message: str
     items_ingested: int
-    errors: List[str] = []
+    errors: Optional[List[str]] = None
+
+
+async def _ingest(
+    user: AuthedUser,
+    source: str,
+    fetch: Callable[[], Awaitable[List[Dict[str, Any]]]],
+    noun: str,
+) -> IngestResponse:
+    """Shared pipeline: provision check → fetch → store per-user → record job."""
+    if not supabase_client.get_openviking_key(user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="User not provisioned. Call POST /api/users/me/bootstrap first.",
+        )
+
+    job = supabase_client.insert_ingestion_job(user.id, source, status="running")
+    job_id = job.get("id")
+
+    try:
+        items = await fetch()
+
+        ov_client = OpenVikingClient.for_user(user.id)
+        ingested = 0
+        errors: List[str] = []
+
+        for item in items:
+            try:
+                await ov_client.store_document(
+                    content=item["content"],
+                    metadata=item["metadata"],
+                    source=source,
+                )
+                ingested += 1
+            except Exception as e:
+                errors.append(f"Failed to store {noun}: {str(e)}")
+
+        if job_id:
+            supabase_client.update_ingestion_job(
+                job_id,
+                status="complete",
+                items_processed=ingested,
+                error="; ".join(errors) if errors else None,
+                finished_at=supabase_client.utcnow_iso(),
+            )
+
+        return IngestResponse(
+            status="success",
+            message=f"Ingested {ingested} {noun}s",
+            items_ingested=ingested,
+            errors=errors if errors else None,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"{source} ingestion failed: {e}")
+        if job_id:
+            supabase_client.update_ingestion_job(
+                job_id,
+                status="failed",
+                error=str(e),
+                finished_at=supabase_client.utcnow_iso(),
+            )
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/email", response_model=IngestResponse)
 async def ingest_emails(
-    request_data: EmailIngestRequest,
-    background_tasks: BackgroundTasks,
-    req: Request
+    max_results: int = 100,
+    query: str = "",
+    days_back: int = 30,
+    user: AuthedUser = Depends(require_user),
 ):
-    """
-    Ingest emails from Gmail
-
-    This endpoint fetches emails from Gmail and stores them in OpenViking.
-    Requires Gmail API credentials to be configured.
-    """
-    try:
-        ov_client = req.app.state.ov_client
-        gmail = GmailConnector()
-
-        # Fetch emails
-        logger.info(f"Fetching up to {request_data.max_results} emails...")
-        emails = await gmail.fetch_emails(
-            max_results=request_data.max_results,
-            query=request_data.query,
-            days_back=request_data.days_back
-        )
-
-        # Store in OpenViking
-        stored_count = 0
-        errors = []
-
-        for email in emails:
-            try:
-                await ov_client.store_email(email)
-                stored_count += 1
-            except Exception as e:
-                logger.error(f"Failed to store email {email.get('id')}: {e}")
-                errors.append(f"Email {email.get('id')}: {str(e)}")
-
-        return IngestResponse(
-            status="success" if stored_count > 0 else "partial_failure",
-            message=f"Ingested {stored_count} emails from Gmail",
-            items_ingested=stored_count,
-            errors=errors
-        )
-
-    except Exception as e:
-        logger.error(f"Email ingestion failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Ingest emails from Gmail."""
+    connector = GmailConnector()
+    return await _ingest(
+        user,
+        "gmail",
+        lambda: connector.fetch_emails(
+            max_results=max_results, query=query, days_back=days_back
+        ),
+        "email",
+    )
 
 
 @router.post("/slack", response_model=IngestResponse)
 async def ingest_slack(
-    request_data: SlackIngestRequest,
-    background_tasks: BackgroundTasks,
-    req: Request
+    channels: Optional[str] = None,
+    days_back: int = 30,
+    include_threads: bool = True,
+    user: AuthedUser = Depends(require_user),
 ):
-    """
-    Ingest messages from Slack
-
-    This endpoint fetches messages from Slack channels and stores them in OpenViking.
-    Requires Slack bot token to be configured.
-    """
-    try:
-        ov_client = req.app.state.ov_client
-        slack = SlackConnector()
-
-        # Fetch messages
-        logger.info(f"Fetching Slack messages from channels...")
-        messages = await slack.fetch_messages(
-            channels=request_data.channels,
-            days_back=request_data.days_back,
-            include_threads=request_data.include_threads
-        )
-
-        # Store in OpenViking
-        stored_count = 0
-        errors = []
-
-        for message in messages:
-            try:
-                await ov_client.store_slack_message(message)
-                stored_count += 1
-            except Exception as e:
-                logger.error(f"Failed to store Slack message: {e}")
-                errors.append(str(e))
-
-        return IngestResponse(
-            status="success" if stored_count > 0 else "partial_failure",
-            message=f"Ingested {stored_count} Slack messages",
-            items_ingested=stored_count,
-            errors=errors
-        )
-
-    except Exception as e:
-        logger.error(f"Slack ingestion failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Ingest messages from Slack."""
+    connector = SlackConnector()
+    return await _ingest(
+        user,
+        "slack",
+        lambda: connector.fetch_messages(
+            channels=channels.split(",") if channels else None,
+            days_back=days_back,
+            include_threads=include_threads,
+        ),
+        "message",
+    )
 
 
 @router.post("/notion", response_model=IngestResponse)
 async def ingest_notion(
-    request_data: NotionIngestRequest,
-    background_tasks: BackgroundTasks,
-    req: Request
+    database_ids: Optional[str] = None,
+    include_archived: bool = False,
+    user: AuthedUser = Depends(require_user),
 ):
-    """
-    Ingest pages from Notion
-
-    This endpoint fetches pages from Notion and stores them in OpenViking.
-    Requires Notion API key to be configured.
-    """
-    try:
-        ov_client = req.app.state.ov_client
-        notion = NotionConnector()
-
-        # Fetch pages
-        logger.info(f"Fetching Notion pages...")
-        pages = await notion.fetch_pages(
-            database_ids=request_data.database_ids,
-            include_archived=request_data.include_archived
-        )
-
-        # Store in OpenViking
-        stored_count = 0
-        errors = []
-
-        for page in pages:
-            try:
-                await ov_client.store_notion_page(page)
-                stored_count += 1
-            except Exception as e:
-                logger.error(f"Failed to store Notion page: {e}")
-                errors.append(str(e))
-
-        return IngestResponse(
-            status="success" if stored_count > 0 else "partial_failure",
-            message=f"Ingested {stored_count} Notion pages",
-            items_ingested=stored_count,
-            errors=errors
-        )
-
-    except Exception as e:
-        logger.error(f"Notion ingestion failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Ingest pages from Notion."""
+    connector = NotionConnector()
+    return await _ingest(
+        user,
+        "notion",
+        lambda: connector.fetch_pages(
+            database_ids=database_ids.split(",") if database_ids else None,
+            include_archived=include_archived,
+        ),
+        "page",
+    )
 
 
 @router.post("/calendar", response_model=IngestResponse)
 async def ingest_calendar(
-    request_data: CalendarIngestRequest,
-    background_tasks: BackgroundTasks,
-    req: Request
+    calendar_ids: Optional[str] = None,
+    days_back: int = 30,
+    days_forward: int = 30,
+    user: AuthedUser = Depends(require_user),
 ):
-    """
-    Ingest events from Google Calendar
-
-    This endpoint fetches calendar events and stores them in OpenViking.
-    Requires Google Calendar API credentials to be configured.
-    """
-    try:
-        ov_client = req.app.state.ov_client
-        calendar = CalendarConnector()
-
-        # Fetch events
-        logger.info(f"Fetching calendar events...")
-        events = await calendar.fetch_events(
-            calendar_ids=request_data.calendar_ids,
-            days_back=request_data.days_back,
-            days_forward=request_data.days_forward
-        )
-
-        # Store in OpenViking
-        stored_count = 0
-        errors = []
-
-        for event in events:
-            try:
-                await ov_client.store_calendar_event(event)
-                stored_count += 1
-            except Exception as e:
-                logger.error(f"Failed to store calendar event: {e}")
-                errors.append(str(e))
-
-        return IngestResponse(
-            status="success" if stored_count > 0 else "partial_failure",
-            message=f"Ingested {stored_count} calendar events",
-            items_ingested=stored_count,
-            errors=errors
-        )
-
-    except Exception as e:
-        logger.error(f"Calendar ingestion failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/status")
-async def get_ingestion_status():
-    """Get status of data ingestion connectors"""
-    import os
-
-    status = {
-        "gmail": {
-            "configured": bool(os.getenv("GMAIL_CLIENT_ID")),
-            "status": "ready" if os.getenv("GMAIL_CLIENT_ID") else "not_configured"
-        },
-        "slack": {
-            "configured": bool(os.getenv("SLACK_BOT_TOKEN")),
-            "status": "ready" if os.getenv("SLACK_BOT_TOKEN") else "not_configured"
-        },
-        "notion": {
-            "configured": bool(os.getenv("NOTION_API_KEY")),
-            "status": "ready" if os.getenv("NOTION_API_KEY") else "not_configured"
-        },
-        "calendar": {
-            "configured": bool(os.getenv("GOOGLE_CALENDAR_CREDENTIALS_FILE")),
-            "status": "ready" if os.getenv("GOOGLE_CALENDAR_CREDENTIALS_FILE") else "not_configured"
-        }
-    }
-
-    return status
+    """Ingest events from Google Calendar."""
+    connector = CalendarConnector()
+    return await _ingest(
+        user,
+        "calendar",
+        lambda: connector.fetch_events(
+            calendar_ids=calendar_ids.split(",") if calendar_ids else None,
+            days_back=days_back,
+            days_forward=days_forward,
+        ),
+        "event",
+    )

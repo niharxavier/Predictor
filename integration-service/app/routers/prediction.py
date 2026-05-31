@@ -1,221 +1,215 @@
 """
-Prediction Router
-Runs the full MiroFish pipeline in the background and exposes status/results.
+Prediction router - handles life prediction requests
+Orchestrates context retrieval from OpenViking and simulation via MiroFish.
+
+Every route requires a valid Supabase JWT. Simulations are scoped to the
+caller and persisted in the Supabase `simulations` table (not in-memory), so
+status/results survive restarts and are isolated per user. Outbound OpenViking
+calls use the caller's per-user key.
 """
 
-import asyncio
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends
+from pydantic import BaseModel, Field
+from typing import Optional, List
 import logging
-import uuid
-from datetime import datetime
-from pathlib import Path
-from typing import Optional, Dict, Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel
-
+from app.security import AuthedUser, require_user
+from app.services import supabase_client
+from app.services.openviking_client import OpenVikingClient
 from app.services.mirofish_client import MiroFishClient
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# ── In-memory job store ────────────────────────────────────────────────────────
-# { job_id: { status, message, simulation_id, report_id, report_data, created_at, updated_at } }
-_jobs: Dict[str, Dict[str, Any]] = {}
+# DB status values are constrained to pending|running|complete|failed. The
+# existing frontend polls for "completed", so we translate on the way out.
+_STATUS_OUT = {"complete": "completed"}
 
 
-def _job_update(job_id: str, **kwargs):
-    _jobs[job_id].update(kwargs, updated_at=datetime.now().isoformat())
+def _out_status(db_status: str) -> str:
+    return _STATUS_OUT.get(db_status, db_status)
 
 
-# ── Request / Response models ──────────────────────────────────────────────────
 class PredictionRequest(BaseModel):
-    query: str
-    context_filters: Optional[list] = None
-    simulation_rounds: int = 10
-    platform: str = "reddit"
-    use_relevant_context_only: bool = True
+    query: str = Field(..., description="The 'what if' question to simulate")
+    context_filters: Optional[List[str]] = Field(
+        default=None,
+        description="Filter context by source types (emails, slack, etc.)"
+    )
+    simulation_rounds: int = Field(
+        default=50,
+        description="Number of simulation rounds"
+    )
+    platform: str = Field(
+        default="reddit",
+        description="Social platform to simulate (reddit, twitter)"
+    )
+    use_relevant_context_only: bool = Field(
+        default=True,
+        description="Whether to filter context by relevance to the query"
+    )
 
 
 class PredictionResponse(BaseModel):
-    simulation_id: str  # job_id used as the tracking ID for frontend
+    simulation_id: str
     status: str
     estimated_time_seconds: Optional[int] = None
     message: str
 
 
-# ── Context helpers ────────────────────────────────────────────────────────────
-
-def _collect_local_context(query: str, filters: Optional[list]) -> str:
-    """
-    Read locally stored OpenViking markdown files and format as plain text.
-    Falls back gracefully if nothing is stored yet.
-    """
-    data_root = Path("./data/openviking")
-    context_types = filters or ["emails", "calendar", "slack", "notion", "voice"]
-    sections = []
-
-    for ctx_type in context_types:
-        folder = data_root / ctx_type
-        if not folder.exists():
-            continue
-        files = sorted(folder.rglob("*.md"))[:20]  # cap per type
-        if not files:
-            continue
-        section_lines = [f"\n=== {ctx_type.upper()} ==="]
-        for f in files:
-            try:
-                section_lines.append(f.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-        sections.append("\n".join(section_lines))
-
-    if not sections:
-        return (
-            "No personal data context available yet. "
-            "Please connect Gmail or Calendar and ingest data first."
-        )
-
-    header = f"# Personal Context for: {query}\n\n"
-    return header + "\n\n".join(sections)
+class SimulationStatusResponse(BaseModel):
+    simulation_id: str
+    status: str
+    current_round: Optional[int] = None
+    total_rounds: Optional[int] = None
+    progress_percent: Optional[float] = None
+    created_at: str
+    updated_at: str
 
 
-# ── Background pipeline ────────────────────────────────────────────────────────
-
-async def _run_pipeline(job_id: str, query: str, context_text: str):
-    """Full MiroFish pipeline executed in the background."""
-    mf = MiroFishClient()
-    try:
-        _job_update(job_id, status="running", message="Generating ontology…")
-        project_id = await mf.generate_ontology(context_text, query)
-
-        _job_update(job_id, message="Building knowledge graph…")
-        graph_id = await mf.build_graph(project_id)
-
-        _job_update(job_id, message="Creating simulation…")
-        sim_id = await mf.create_simulation(project_id, graph_id)
-        _job_update(job_id, simulation_id=sim_id)
-
-        _job_update(job_id, message="Preparing agents…")
-        await mf.prepare_simulation(sim_id)
-
-        _job_update(job_id, message="Running simulation…")
-        await mf.start_simulation(sim_id)
-
-        # Poll until the simulation process finishes
-        for _ in range(120):
-            await asyncio.sleep(5)
-            try:
-                run_status = await mf.get_run_status(sim_id)
-                runner = run_status.get("data", {})
-                rs = runner.get("runner_status", "")
-                if rs in ("completed", "stopped", "failed"):
-                    break
-                if rs == "not_started":
-                    # give it a moment before first check
-                    continue
-            except Exception:
-                pass
-
-        _job_update(job_id, message="Generating report…")
-        report_id = await mf.generate_report(sim_id)
-        report_data = await mf.get_report(report_id)
-
-        _job_update(
-            job_id,
-            status="completed",
-            message="Simulation complete",
-            report_id=report_id,
-            report_data=report_data,
-        )
-        logger.info(f"[{job_id}] pipeline complete, report_id={report_id}")
-
-    except Exception as exc:
-        logger.error(f"[{job_id}] pipeline error: {exc}", exc_info=True)
-        _job_update(job_id, status="failed", message=str(exc))
-
-
-# ── Endpoints ──────────────────────────────────────────────────────────────────
-
-@router.post("", response_model=PredictionResponse)
+@router.post("/", response_model=PredictionResponse)
 async def create_prediction(
-    request_data: PredictionRequest,
+    request: PredictionRequest,
     background_tasks: BackgroundTasks,
+    user: AuthedUser = Depends(require_user),
 ):
-    job_id = str(uuid.uuid4())
-    _jobs[job_id] = {
-        "status": "starting",
-        "message": "Collecting context…",
-        "simulation_id": None,
-        "report_id": None,
-        "report_data": None,
-        "query": request_data.query,
-        "created_at": datetime.now().isoformat(),
-        "updated_at": datetime.now().isoformat(),
-    }
+    """
+    Create a new life prediction for the authenticated user.
 
-    context_text = _collect_local_context(
-        request_data.query, request_data.context_filters
-    )
+    1. Confirms the user has been provisioned in OpenViking.
+    2. Persists a `simulations` row (status=pending) scoped to the user.
+    3. Kicks off the pipeline in the background and returns the simulation id.
+    """
+    # Fail fast if the user hasn't bootstrapped — the background task can't
+    # surface an HTTP error, so we check here where we can return 409.
+    if not supabase_client.get_openviking_key(user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="User not provisioned. Call POST /api/users/me/bootstrap first.",
+        )
 
-    background_tasks.add_task(_run_pipeline, job_id, request_data.query, context_text)
+    sim = supabase_client.insert_simulation(user.id, request.query, status="pending")
+    simulation_id = sim.get("id")
+    if not simulation_id:
+        raise HTTPException(status_code=500, detail="Failed to create simulation record")
+
+    background_tasks.add_task(run_simulation, simulation_id, request, user.id)
 
     return PredictionResponse(
-        simulation_id=job_id,
-        status="running",
-        estimated_time_seconds=600,
-        message=(
-            "Simulation pipeline started. "
-            "This takes several minutes — polling for updates…"
-        ),
+        simulation_id=simulation_id,
+        status="pending",
+        estimated_time_seconds=request.simulation_rounds * 3,
+        message="Prediction started. Use the simulation_id to check status.",
     )
 
 
-@router.get("/{job_id}/status")
-async def get_simulation_status(job_id: str):
-    job = _jobs.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-    return {
-        "simulation_id": job_id,
-        "status": job["status"],
-        "message": job.get("message", ""),
-        "current_round": None,
-        "total_rounds": None,
-        "progress_percent": None,
-        "created_at": job["created_at"],
-        "updated_at": job["updated_at"],
-    }
+async def run_simulation(simulation_id: str, request: PredictionRequest, user_id: str):
+    """Background task: run the full prediction pipeline for one user."""
+    try:
+        supabase_client.update_simulation(
+            simulation_id,
+            status="running",
+            updated_at=supabase_client.utcnow_iso(),
+        )
+
+        ov_client = OpenVikingClient.for_user(user_id)
+        mirofish_client = MiroFishClient()
+
+        # Step 1: Retrieve this user's relevant context from OpenViking.
+        logger.info(f"[{simulation_id}] Retrieving context for query: {request.query}")
+        context = await ov_client.search_context(
+            query=request.query,
+            filters=request.context_filters,
+            use_relevance=request.use_relevant_context_only,
+        )
+
+        # Step 2: Run the MiroFish simulation.
+        logger.info(f"[{simulation_id}] Starting simulation")
+        result = await mirofish_client.run_prediction(
+            query=request.query,
+            context=context,
+            rounds=request.simulation_rounds,
+            platform=request.platform,
+        )
+
+        # Step 3: Persist results.
+        supabase_client.update_simulation(
+            simulation_id,
+            status="complete",
+            result=result,
+            updated_at=supabase_client.utcnow_iso(),
+        )
+        logger.info(f"[{simulation_id}] Simulation completed")
+
+    except Exception as e:
+        logger.error(f"[{simulation_id}] Simulation failed: {e}")
+        supabase_client.update_simulation(
+            simulation_id,
+            status="failed",
+            error=str(e),
+            updated_at=supabase_client.utcnow_iso(),
+        )
 
 
-@router.get("/{job_id}/results")
-async def get_simulation_results(job_id: str):
-    job = _jobs.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-    if job["status"] != "completed":
-        raise HTTPException(status_code=202, detail="Simulation not yet complete")
+@router.get("/{simulation_id}/status", response_model=SimulationStatusResponse)
+async def get_simulation_status(
+    simulation_id: str,
+    user: AuthedUser = Depends(require_user),
+):
+    """Get the status of a running simulation (owned by the caller)."""
+    sim = supabase_client.get_simulation(simulation_id, user.id)
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation not found")
 
-    report = job.get("report_data") or {}
-    return {
-        "simulation_id": job_id,
-        "query": job.get("query", ""),
-        "status": job["status"],
-        "report": report,
-        "agents": [],
-        "timeline": [],
-        "context_used": {},
-    }
+    return SimulationStatusResponse(
+        simulation_id=simulation_id,
+        status=_out_status(sim["status"]),
+        current_round=None,
+        total_rounds=None,
+        progress_percent=None,
+        created_at=sim["created_at"],
+        updated_at=sim["updated_at"],
+    )
 
 
-@router.get("/list")
-async def list_simulations():
-    jobs = [
-        {
-            "simulation_id": jid,
-            "query": j.get("query", ""),
-            "status": j["status"],
-            "created_at": j["created_at"],
+@router.get("/{simulation_id}/results")
+async def get_simulation_results(
+    simulation_id: str,
+    user: AuthedUser = Depends(require_user),
+):
+    """Get the results of a completed simulation (owned by the caller)."""
+    sim = supabase_client.get_simulation(simulation_id, user.id)
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation not found")
+
+    if sim["status"] != "complete":
+        return {
+            "simulation_id": simulation_id,
+            "status": _out_status(sim["status"]),
+            "message": "Simulation not yet completed",
         }
-        for jid, j in _jobs.items()
-    ]
-    return {"simulations": sorted(jobs, key=lambda x: x["created_at"], reverse=True)}
+
+    return {
+        "simulation_id": simulation_id,
+        "status": "completed",
+        "query": sim["query"],
+        "result": sim.get("result"),
+    }
+
+
+@router.get("/")
+async def list_predictions(user: AuthedUser = Depends(require_user)):
+    """List the caller's recent simulations (for the Simulations tab)."""
+    sims = supabase_client.list_simulations(user.id)
+    return {
+        "simulations": [
+            {
+                "simulation_id": s["id"],
+                "query": s["query"],
+                "status": _out_status(s["status"]),
+                "created_at": s["created_at"],
+                "updated_at": s["updated_at"],
+            }
+            for s in sims
+        ]
+    }
