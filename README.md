@@ -1,434 +1,215 @@
-# Life Predictor - Multi-Agent Swarm Simulator
+# Life Predictor
 
-A sophisticated AI-powered life prediction system that ingests data from multiple sources (emails, Slack, Notion, Calendar) and uses multi-agent swarm intelligence to simulate and predict possible outcomes for your decisions.
+A multi-tenant, AI-powered "what if" simulator. A user signs in, optionally connects personal data sources, and asks a question like *"What happens if I practice coding 2 hours a day for 6 months?"*. The system builds a knowledge graph from the relevant context, spins up a swarm of LLM agents that role-play the scenario as a social simulation, and produces a structured prediction report.
 
-## Overview
+> **Status:** the end-to-end prediction pipeline (context → graph → multi-agent simulation → report) is working. Multi-tenant auth (Supabase + per-user OpenViking isolation) is wired through the backend and frontend. Personal-data ingestion connectors exist but their per-user token plumbing is still in progress — see [Current status & limitations](#current-status--limitations).
 
-Life Predictor combines three powerful technologies:
-
-- **OpenViking** - Context database for AI agents using a filesystem paradigm
-- **MiroFish** - Multi-agent prediction engine that simulates social dynamics
-- **Anthropic Claude** - Advanced LLM for reasoning and agent behavior
-
-Ask questions like:
-- "What would happen if I quit my job?"
-- "How would my team react if I proposed this idea?"
-- "What are the likely outcomes if I move to a new city?"
-
-The system will:
-1. Fetch relevant context from your stored data
-2. Extract key people and relationships
-3. Create AI agents representing them
-4. Run 50+ rounds of social simulation
-5. Generate a detailed prediction report
-
-## Architecture
+## How it works
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Next.js Frontend (Port 3000)              │
-│  Voice Recording | Chat Interface | Data Management         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ↓
-┌─────────────────────────────────────────────────────────────┐
-│             Integration Service - FastAPI (Port 8000)        │
-│  • Data Ingestion (Gmail, Slack, Notion, Calendar)          │
-│  • Voice Transcription                                       │
-│  • Prediction Orchestration                                  │
-└─────────────────────────────────────────────────────────────┘
-          │                                    │
-          ↓                                    ↓
-┌──────────────────────┐           ┌──────────────────────┐
-│  OpenViking          │           │  MiroFish            │
-│  (Port 1933)         │←─────────→│  (Port 5001)         │
-│                      │           │                      │
-│  • Context Storage   │           │  • Agent Simulation  │
-│  • Vector Search     │           │  • Graph Building    │
-│  • L0/L1/L2 Tiers    │           │  • Report Generation │
-└──────────────────────┘           └──────────────────────┘
-          │
-          ↓
-┌──────────────────────┐
-│  Anthropic Claude    │
-│  (External API)      │
-└──────────────────────┘
+            Browser (Supabase Google login)
+                       │
+                       ▼
+        ┌──────────────────────────────────┐
+        │  Next.js frontend  (port 3000)    │
+        │  4 tabs: Ask · Voice · Data · Sims │
+        └──────────────────────────────────┘
+                       │  /backend/*  (Next rewrite → internal URL)
+                       ▼
+        ┌──────────────────────────────────┐
+        │ integration-service  FastAPI :8000 │
+        │ • Verifies Supabase JWT (JWKS)     │
+        │ • Per-user OpenViking key          │
+        │ • Orchestrates the pipeline        │
+        └──────────────────────────────────┘
+            │              │              │
+            ▼              ▼              ▼
+   ┌───────────────┐ ┌───────────┐ ┌──────────────┐
+   │  OpenViking   │ │ MiroFish  │ │   Supabase   │
+   │  :1933 /:1833 │ │  Flask    │ │  Postgres +  │
+   │  context DB   │ │  :5001    │ │  Auth (RLS)  │
+   │  (per-user)   │ │  sim +    │ │  users/keys/ │
+   │               │ │  report   │ │  sims/tokens │
+   └───────────────┘ └───────────┘ └──────────────┘
+                          │
+                          ▼
+                 LLM (OpenAI-compatible) + Whisper
 ```
 
-## Features
+### The prediction pipeline
 
-### 📧 Multi-Source Data Ingestion
-- **Gmail**: Import emails with threading support
-- **Slack**: Fetch messages and threads from channels
-- **Notion**: Import pages and databases
-- **Google Calendar**: Pull events with attendees
-- **Voice Notes**: Record and transcribe verbal thoughts
+When an authenticated user POSTs a question to `/api/predict`, the integration service records a `simulations` row and runs this in the background (see [`prediction.py`](integration-service/app/routers/prediction.py)):
 
-### 🤖 Intelligent Prediction
-- Graph-based knowledge representation
-- Entity extraction (people, organizations, events)
-- Relationship mapping
-- Multi-agent social simulation
-- 50+ rounds of interaction
-- Detailed prediction reports
+1. **Collect context** — pull the user's relevant stored data from their isolated OpenViking namespace (falls back to a generic scenario context if the user has ingested nothing yet).
+2. **Generate ontology** — MiroFish derives entity/relationship types from the context + query.
+3. **Build graph** — MiroFish extracts entities and relationships into a knowledge graph (with a fallback minimal graph if extraction yields nothing).
+4. **Create simulation** — instantiate a simulation from the graph.
+5. **Prepare** — generate agent personas from the graph entities.
+6. **Start** — run the multi-agent social simulation (Reddit-style platform, 10 rounds by default).
+7. **Report** — generate a structured markdown prediction report from the simulation transcript.
+8. **Persist** — store the report on the `simulations` row; the frontend polls for status and renders results.
 
-### 🎙️ Voice Input
-- Browser-based voice recording
-- Automatic transcription using Whisper
-- Stored in OpenViking for context
+## Tech stack
 
-### 📊 Modern UI
-- Real-time simulation tracking
-- Chat interface for questions
-- Voice recording interface
-- Data source management
-- Simulation history viewer
+| Component | What it is | Tech | Port |
+|---|---|---|---|
+| **frontend** | User-facing app (login, ask, voice, data, simulations) | Next.js 14 (App Router), React, Tailwind | 3000 |
+| **integration-service** | Auth, orchestration, ingestion, the public API | FastAPI, PyJWT (JWKS), Supabase client | 8000 |
+| **MiroFish** | Prediction engine: ontology, graph, agent simulation, report | Flask backend + Vue 3 admin UI | 5001 |
+| **OpenViking** | Per-user context database / vector store | Bundled service | 1933 (HTTP), 1833 (AGFS) |
+| **Supabase** | Auth (Google OAuth) + Postgres (users, keys, tokens, sims) | Managed (external) | — |
+| **LLM** | Reasoning + agent behavior | OpenAI-compatible API (`LLM_*`); Anthropic for OpenViking; OpenAI Whisper for voice | — |
 
-## Quick Start
+### Multi-tenant model
+
+- Auth is **Supabase Google OAuth**. The browser holds the session; every API call sends `Authorization: Bearer <jwt>`.
+- The integration service verifies those JWTs against Supabase's JWKS endpoint ([`security.py`](integration-service/app/security.py)) — asymmetric (ES256/RS256), no shared secret.
+- On first sign-in the frontend calls `POST /api/users/me/bootstrap`, which mints a dedicated **OpenViking user** for that Supabase user and stores its secret key in Postgres. All downstream OpenViking calls are scoped to that user, and local fallback files are namespaced per user.
+- Postgres schema ([`supabase/migrations/20260530_init_multitenant.sql`](supabase/migrations/20260530_init_multitenant.sql)): `oauth_tokens`, `openviking_keys`, `simulations`, `ingestion_jobs`. RLS is on; secret tables have **no** client policies (service-role only), and users can read only their own `simulations`/`ingestion_jobs` rows.
+
+## Getting started
 
 ### Prerequisites
 
-- Docker & Docker Compose (recommended)
-- OR: Python 3.11+, Node.js 18+, Go 1.22+ (for manual setup)
-- Anthropic API key (required)
-- Optional: API keys for data sources (Gmail, Slack, Notion)
+- Docker & Docker Compose
+- A Supabase project (free tier is fine) with Google OAuth configured
+- An OpenAI-compatible LLM API key (used by MiroFish) and an Anthropic API key (used by OpenViking)
 
-### Option 1: Docker Compose (Recommended)
+### 1. Supabase setup (one time)
 
-1. **Clone the repository**
-   ```bash
-   git clone <your-repo-url>
-   cd Predictor
-   ```
+1. Create a Supabase project.
+2. In **SQL Editor**, run [`supabase/migrations/20260530_init_multitenant.sql`](supabase/migrations/20260530_init_multitenant.sql).
+3. Enable the **Google** auth provider (Authentication → Providers) and add your Google OAuth client ID/secret. Set the redirect URL to your Supabase callback. Request the Gmail/Calendar/Drive readonly scopes if you plan to use ingestion.
+4. Grab the project URL, the anon key, and the service-role key.
 
-2. **Configure environment**
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your ANTHROPIC_API_KEY
-   ```
+### 2. Configure `.env`
 
-3. **Start all services**
-   ```bash
-   docker-compose up -d
-   ```
-
-4. **Access the application**
-   - Frontend: http://localhost:3000
-   - Integration Service: http://localhost:8000
-   - OpenViking: http://localhost:1933
-   - MiroFish: http://localhost:5001
-
-### Option 2: Manual Setup
-
-#### 1. OpenViking
-
-```bash
-cd OpenViking
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure
-cp .env.example .env
-# Add ANTHROPIC_API_KEY to .env
-
-# Run server
-python -m openviking.server
-```
-
-#### 2. MiroFish
-
-```bash
-cd MiroFish
-
-# Install frontend dependencies
-cd frontend && npm install && cd ..
-
-# Install backend dependencies
-cd backend && pip install -r requirements.txt && cd ..
-
-# Configure
-cp .env.example .env
-# Add ANTHROPIC_API_KEY to .env
-
-# Run
-npm run dev  # Starts both frontend and backend
-```
-
-#### 3. Integration Service
-
-```bash
-cd integration-service
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure
-cp .env.example .env
-# Add API keys to .env
-
-# Run
-uvicorn app.main:app --reload --port 8000
-```
-
-#### 4. Frontend
-
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Configure
-cp .env.local.example .env.local
-
-# Run
-npm run dev  # Starts on port 3000
-```
-
-## Configuration
-
-### Anthropic Claude (Required)
-
-Get your API key from https://console.anthropic.com/
+There is a **single root `.env`** that all services read (it is gitignored — never commit it). Required values:
 
 ```env
-ANTHROPIC_API_KEY=sk-ant-api03-...
-```
+# LLM used by MiroFish (OpenAI-compatible)
+LLM_API_KEY=...
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL_NAME=gpt-4o-mini
 
-### Gmail (Optional)
+# Used by OpenViking + integration-service
+ANTHROPIC_API_KEY=sk-ant-...
+OPENAI_API_KEY=sk-...            # voice transcription (Whisper)
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a project and enable Gmail API
-3. Create OAuth 2.0 credentials
-4. Download credentials JSON
-5. Save to `integration-service/credentials/gmail_credentials.json`
+# OpenViking
+OPENVIKING_ROOT_API_KEY=...
+OPENVIKING_ACCOUNT_ID=predictor
 
-```env
-GMAIL_CLIENT_ID=...apps.googleusercontent.com
-GMAIL_CLIENT_SECRET=...
-```
+# Supabase — server side (integration-service)
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
 
-### Slack (Optional)
+# Supabase — client side (frontend, baked at build time)
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 
-1. Create a Slack app at https://api.slack.com/apps
-2. Add bot token scopes: `channels:history`, `channels:read`, `users:read`
-3. Install app to workspace
+# Google OAuth (for data-source connectors)
+GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=...
 
-```env
+# Optional data sources
 SLACK_BOT_TOKEN=xoxb-...
-```
-
-### Notion (Optional)
-
-1. Create integration at https://www.notion.so/my-integrations
-2. Share pages/databases with the integration
-
-```env
 NOTION_API_KEY=secret_...
 ```
 
-### OpenAI (Optional - for Whisper)
+### 3. Run
 
-For voice transcription:
-
-```env
-OPENAI_API_KEY=sk-...
+```bash
+docker compose up -d
+docker compose ps          # wait for all services healthy
 ```
 
-## Usage
+- Frontend: http://localhost:3000
+- API (Swagger): http://localhost:8000/docs
+- MiroFish: http://localhost:5001
+- OpenViking: http://localhost:1933
 
-### 1. Import Your Data
+The browser talks to the API through the frontend's `/backend` path, which Next.js rewrites to the integration service inside the Docker network — so you only ever expose port 3000 publicly.
 
-1. Open the app at http://localhost:3000
-2. Go to the "Data Sources" tab
-3. Click "Import Data" for each source you've configured
-4. Wait for ingestion to complete
+## Using the app
 
-### 2. Ask a Prediction Question
+Sign in with Google, then use the four tabs:
 
-1. Go to the "Ask Question" tab
-2. Type your "What if..." question
-3. Click "Ask"
-4. The system will:
-   - Search your context for relevant information
-   - Extract key people and relationships
-   - Build a knowledge graph
-   - Run multi-agent simulation
-   - Generate a prediction report
+- **Ask Question** — type a "what if" question and run a prediction. The simulation takes several minutes; the UI polls for progress and renders the report when done.
+- **Voice Input** — record a voice note; it's transcribed (Whisper) and stored as context.
+- **Data Sources** — connect/import personal data (see limitations below).
+- **Simulations** — browse your past runs and open their reports.
 
-Example questions:
-```
-What would happen if I quit my job?
-How would my team react if I proposed working remotely?
-What are the likely outcomes if I start a side project?
-```
+## API reference
 
-### 3. Use Voice Input
+All routes are under the integration service (`:8000`) and—except health—require a valid Supabase JWT.
 
-1. Go to the "Voice Input" tab
-2. Click the microphone button
-3. Speak your thoughts or scenarios
-4. Click "Stop Recording"
-5. Upload to transcribe and store
+| Method | Path | Purpose |
+|---|---|---|
+| GET  | `/api/health` | Service health (public) |
+| GET  | `/api/users/me` | Current user |
+| POST | `/api/users/me/bootstrap` | Provision the user's OpenViking account (idempotent) |
+| POST | `/api/predict` | Start a prediction run |
+| GET  | `/api/predict/list` | List the user's runs |
+| GET  | `/api/predict/{id}/status` | Run status |
+| GET  | `/api/predict/{id}/results` | Run report |
+| POST | `/api/ingest/{email,slack,notion,calendar}` | Ingest a data source |
+| GET  | `/api/ingest/status` | Ingestion job status |
+| POST | `/api/voice/upload` | Upload + transcribe a voice note |
+| GET  | `/api/voice/transcripts` | List transcripts |
+| GET/POST | `/api/auth/{google,slack,notion}/...` | OAuth connect/callback/disconnect |
 
-Voice notes are stored in OpenViking and used as context for predictions.
+Full, always-current schema: http://localhost:8000/docs
 
-### 4. View Simulations
-
-1. Go to the "Simulations" tab
-2. See all running and completed simulations
-3. Click "View Results" to see detailed reports
-
-## API Documentation
-
-Once running, visit:
-- **Integration Service API**: http://localhost:8000/docs
-- **OpenViking API**: http://localhost:1933/docs (if available)
-- **MiroFish API**: http://localhost:5001/docs (if available)
-
-## Project Structure
+## Project structure
 
 ```
 Predictor/
-├── OpenViking/              # Context database
-│   ├── openviking/          # Python SDK
-│   ├── ov.conf              # Configuration
-│   └── .env                 # Environment variables
+├── frontend/                     # Next.js user-facing app
+│   ├── app/                      # App Router (page.tsx gates on auth)
+│   ├── components/               # Chat, Voice, DataSources, Simulations, Login…
+│   └── lib/                      # supabase.ts, auth.tsx, api.ts
 │
-├── MiroFish/                # Prediction engine
-│   ├── backend/             # FastAPI backend
-│   │   └── app/services/openviking_adapter.py  # NEW: OpenViking adapter
-│   ├── frontend/            # Vue.js admin UI
-│   └── .env                 # Environment variables
+├── integration-service/          # FastAPI orchestration + auth layer
+│   └── app/
+│       ├── routers/              # users, auth, ingest, prediction, voice
+│       ├── connectors/           # gmail, calendar, slack, notion
+│       ├── services/             # mirofish_client, openviking_client/admin, supabase_client
+│       └── security.py           # Supabase JWT (JWKS) verification
 │
-├── integration-service/     # NEW: Integration layer
-│   ├── app/
-│   │   ├── routers/         # API endpoints
-│   │   ├── connectors/      # Data source connectors
-│   │   └── services/        # Business logic
-│   ├── requirements.txt
-│   └── .env
+├── MiroFish/                     # Prediction engine (Flask backend + Vue admin UI)
+│   └── backend/app/              # graph build, simulation, report APIs
 │
-├── frontend/                # NEW: Next.js user interface
-│   ├── app/                 # Next.js pages
-│   ├── components/          # React components
-│   ├── lib/api.ts           # API client
-│   └── package.json
+├── OpenViking/                   # Context database (per-user namespaces)
 │
-├── docker-compose.yml       # Orchestration
-├── .env.example             # Environment template
-└── README.md               # This file
+├── supabase/migrations/          # Postgres schema (run in Supabase SQL Editor)
+├── docker-compose.yml            # Orchestrates all four services
+└── .env                          # Single source of truth (gitignored)
 ```
 
-## Troubleshooting
+## Local development
 
-### OpenViking not starting
-- Check that port 1933 and 1833 are not in use
-- Verify ANTHROPIC_API_KEY is set
-- Check logs: `docker-compose logs openviking`
+Each service can run on its own, but Docker Compose is the supported path. For iterating on one service:
 
-### MiroFish not starting
-- Ensure OpenViking is running
-- Check ANTHROPIC_API_KEY is set
-- Check logs: `docker-compose logs mirofish-backend`
-
-### Data ingestion failing
-- Verify API keys for the specific service
-- Check credentials files are in the correct location
-- For Gmail/Calendar, ensure OAuth flow completed
-- Check logs: `docker-compose logs integration-service`
-
-### Voice transcription not working
-- Ensure OPENAI_API_KEY is set
-- Check browser microphone permissions
-- Verify audio file format is supported
-
-## Development
-
-### Running tests
 ```bash
-# Integration service
-cd integration-service
-pytest
-
 # Frontend
-cd frontend
-npm test
+cd frontend && npm install && npm run dev
+
+# Integration service
+cd integration-service && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000
 ```
 
-### Code formatting
-```bash
-# Python
-black .
-ruff check .
+(OpenViking and MiroFish are easiest to run via their Docker images from compose.)
 
-# TypeScript
-npm run lint
-npm run format
-```
+## Current status & limitations
 
-## Performance Notes
-
-- First prediction may take 2-5 minutes
-- Subsequent predictions are faster due to cached context
-- Voice transcription: ~10-30 seconds per minute of audio
-- Data ingestion: Gmail (1-2 min per 100 emails), Slack (2-5 min), Notion (1-3 min)
-
-## Security
-
-- API keys are stored in environment variables (never committed)
-- OAuth tokens stored locally in `credentials/` directory (gitignored)
-- All communication between services is within Docker network
-- Frontend-backend communication via CORS-protected API
-
-## Cost Estimates
-
-Using Anthropic Claude:
-- Average prediction: ~100K-500K tokens (~$0.30-$1.50)
-- Voice transcription (OpenAI Whisper): ~$0.006 per minute
-- Context storage: Free with OpenViking (local)
-
-## Roadmap
-
-- [ ] Real-time simulation streaming
-- [ ] Multi-scenario comparison
-- [ ] Agent personality customization
-- [ ] Export reports as PDF
-- [ ] Mobile app (React Native)
-- [ ] Webhook integrations
-- [ ] Scheduled predictions
-
-## Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
-## License
-
-This project combines multiple open-source components:
-- OpenViking: Apache 2.0
-- MiroFish: GPL-3.0
-- Integration Service: MIT
-- Frontend: MIT
-
-See individual LICENSE files in each directory.
+- **Prediction pipeline:** working end-to-end and validated (ontology → graph → simulation → report).
+- **Data-source ingestion:** the Gmail/Calendar/Drive/Slack/Notion connectors exist, but the per-user OAuth-token plumbing is still being migrated off the original single-user/file-based design. Treat ingestion as not-yet-production-ready in a multi-tenant setting.
+- **Progress reporting:** the Reddit simulation runner doesn't update its `run_state.json`, so `/api/predict/{id}/status` can appear stuck at 0% even while the run is progressing normally; the report still generates correctly.
+- **Report language:** MiroFish's report/persona prompts are currently Chinese, so reports are produced in Chinese even for English queries. Localizing these prompts is a known follow-up.
+- **Alternate UI:** an unwired "Nexus" sidebar/dashboard (`components/layout`, `components/ui`) lives in the repo but is not part of the active app; the live UI is `app/page.tsx`.
 
 ## Acknowledgments
 
-- **OpenViking** by Volcengine
-- **MiroFish** by Shanda
-- **Anthropic** for Claude
-- **OpenAI** for Whisper
-
-## Support
-
-- GitHub Issues: https://github.com/your-repo/issues
-- Documentation: See individual README files in each service directory
-
----
-
-Built with ❤️ using OpenViking, MiroFish, and Anthropic Claude
+Built on two third-party engines: **OpenViking** (context database, Volcengine) and **MiroFish** (multi-agent simulation, Shanda). See the `LICENSE`/`README` files inside `OpenViking/` and `MiroFish/` for their respective terms.
