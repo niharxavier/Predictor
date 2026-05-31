@@ -36,6 +36,11 @@ def get_client() -> Client:
     return _client
 
 
+def utcnow_iso() -> str:
+    """Current UTC time as an ISO-8601 string (for updated_at/finished_at)."""
+    return datetime.now(timezone.utc).isoformat()
+
+
 # ---- oauth_tokens ----------------------------------------------------------
 
 def upsert_oauth_tokens(
@@ -104,3 +109,62 @@ def insert_openviking_key(
         .execute()
     )
     return resp.data[0]
+
+
+# ---- simulations -----------------------------------------------------------
+
+def insert_simulation(user_id: str, query: str, status: str = "pending") -> dict:
+    resp = (
+        get_client()
+        .table("simulations")
+        .insert({"user_id": user_id, "query": query, "status": status})
+        .execute()
+    )
+    return resp.data[0]
+
+
+def update_simulation(simulation_id: str, **fields) -> None:
+    get_client().table("simulations").update(fields).eq("id", simulation_id).execute()
+
+
+def get_simulation(simulation_id: str, user_id: str) -> Optional[dict]:
+    """Fetch a simulation only if it belongs to user_id (ownership check)."""
+    resp = (
+        get_client()
+        .table("simulations")
+        .select("*")
+        .eq("id", simulation_id)
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    return resp.data[0] if resp.data else None
+
+
+def list_simulations(user_id: str, limit: int = 50) -> list[dict]:
+    resp = (
+        get_client()
+        .table("simulations")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return resp.data or []
+
+
+# ---- ingestion_jobs --------------------------------------------------------
+
+def insert_ingestion_job(user_id: str, source: str, status: str = "pending") -> dict:
+    resp = (
+        get_client()
+        .table("ingestion_jobs")
+        .insert({"user_id": user_id, "source": source, "status": status})
+        .execute()
+    )
+    return resp.data[0]
+
+
+def update_ingestion_job(job_id: str, **fields) -> None:
+    get_client().table("ingestion_jobs").update(fields).eq("id", job_id).execute()

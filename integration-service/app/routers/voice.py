@@ -1,9 +1,12 @@
 """
 Voice Input Router
-Endpoints for voice recording and transcription
+Endpoints for voice recording and transcription.
+
+Every route requires a valid Supabase JWT. Transcripts are stored in the
+caller's OpenViking namespace.
 """
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, Request, Form
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
 from pydantic import BaseModel
 from typing import Optional
 import logging
@@ -12,6 +15,10 @@ from datetime import datetime
 from pathlib import Path
 import aiofiles
 import os
+
+from app.security import AuthedUser, require_user
+from app.services import supabase_client
+from app.services.openviking_client import OpenVikingClient
 
 logger = logging.getLogger(__name__)
 
@@ -32,76 +39,67 @@ class TranscriptionResponse(BaseModel):
 async def upload_voice(
     file: UploadFile = File(...),
     language: Optional[str] = Form(None),
-    req: Request = None
+    user: AuthedUser = Depends(require_user),
 ):
     """
-    Upload voice recording and transcribe
+    Upload voice recording and transcribe into the caller's namespace.
 
-    Supports: .wav, .mp3, .m4a, .webm, .ogg
-    Max size: 50MB
+    Supports: .wav, .mp3, .m4a, .webm, .ogg, .flac
     """
-    try:
-        ov_client = req.app.state.ov_client
+    if not supabase_client.get_openviking_key(user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="User not provisioned. Call POST /api/users/me/bootstrap first.",
+        )
+    ov_client = OpenVikingClient.for_user(user.id)
 
-        # Validate file type
+    try:
         allowed_types = ['.wav', '.mp3', '.m4a', '.webm', '.ogg', '.flac']
         file_ext = Path(file.filename).suffix.lower()
-
         if file_ext not in allowed_types:
             raise HTTPException(
                 status_code=400,
-                detail=f"File type {file_ext} not supported. Allowed: {', '.join(allowed_types)}"
+                detail=f"File type {file_ext} not supported. Allowed: {', '.join(allowed_types)}",
             )
 
-        # Generate unique ID
         transcript_id = str(uuid.uuid4())
         timestamp = datetime.now().isoformat()
 
-        # Save file temporarily
-        upload_dir = Path("./uploads/voice")
+        # Save file temporarily under a per-user dir.
+        upload_dir = Path("./uploads/voice") / user.id
         upload_dir.mkdir(parents=True, exist_ok=True)
-
         temp_file_path = upload_dir / f"{transcript_id}{file_ext}"
 
         async with aiofiles.open(temp_file_path, 'wb') as f:
             content = await file.read()
             await f.write(content)
-
         logger.info(f"Saved voice file: {temp_file_path}")
 
-        # Transcribe using Anthropic Claude or Whisper
         try:
             transcript_text = await transcribe_audio(
-                file_path=str(temp_file_path),
-                language=language
+                file_path=str(temp_file_path), language=language
             )
         except Exception as e:
             logger.error(f"Transcription failed: {e}")
-            # Clean up temp file
             temp_file_path.unlink(missing_ok=True)
             raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
 
-        # Get audio duration (if possible)
         try:
             duration = get_audio_duration(str(temp_file_path))
-        except:
+        except Exception:
             duration = None
 
-        # Store transcript in OpenViking
         transcript_data = {
             "id": transcript_id,
             "text": transcript_text,
             "timestamp": timestamp,
             "duration": duration,
             "language": language or "auto-detected",
-            "original_filename": file.filename
+            "original_filename": file.filename,
         }
-
         stored_uri = await ov_client.store_voice_transcript(transcript_data)
-
         logger.info(f"Stored transcript at {stored_uri}")
 
-        # Clean up temp file
         temp_file_path.unlink(missing_ok=True)
 
         return TranscriptionResponse(
@@ -109,8 +107,8 @@ async def upload_voice(
             text=transcript_text,
             language=language,
             duration=duration,
-            confidence=None,  # Could be added if using a service that provides it
-            stored_uri=stored_uri
+            confidence=None,
+            stored_uri=stored_uri,
         )
 
     except HTTPException:
@@ -121,87 +119,35 @@ async def upload_voice(
 
 
 @router.get("/transcripts")
-async def list_transcripts(req: Request):
-    """List all voice transcripts"""
-    try:
-        ov_client = req.app.state.ov_client
-
-        # Get all voice transcripts from OpenViking
-        context = await ov_client.get_all_context(context_types=["voice"])
-        transcripts = context.get("voice", [])
-
-        return {
-            "count": len(transcripts),
-            "transcripts": transcripts
-        }
-
-    except Exception as e:
-        logger.error(f"Failed to list transcripts: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/transcripts/{transcript_id}")
-async def get_transcript(transcript_id: str, req: Request):
-    """Get a specific transcript"""
-    try:
-        ov_client = req.app.state.ov_client
-
-        # Search for the transcript
-        results = await ov_client.search_context(
-            query=transcript_id,
-            filters=["voice"],
-            limit=1
+async def list_transcripts(user: AuthedUser = Depends(require_user)):
+    """List the caller's voice transcripts."""
+    if not supabase_client.get_openviking_key(user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="User not provisioned. Call POST /api/users/me/bootstrap first.",
         )
-
-        if not results:
-            raise HTTPException(status_code=404, detail="Transcript not found")
-
-        return results[0]
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to get transcript: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    ov_client = OpenVikingClient.for_user(user.id)
+    context = await ov_client.get_all_context(context_types=["voice"])
+    transcripts = context.get("voice", [])
+    return {"count": len(transcripts), "transcripts": transcripts}
 
 
 async def transcribe_audio(file_path: str, language: Optional[str] = None) -> str:
-    """
-    Transcribe audio file using Whisper or Anthropic
-
-    For now, this is a placeholder that uses OpenAI Whisper API
-    You can swap this with any transcription service
-    """
+    """Transcribe an audio file using OpenAI Whisper."""
     try:
-        # Option 1: Use OpenAI Whisper API
         import openai
-        from anthropic import Anthropic
 
-        # Check if we should use Anthropic (doesn't support audio yet, so we use Whisper)
-        # For now, use OpenAI Whisper
         client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY", ""))
-
         with open(file_path, "rb") as audio_file:
             transcript = client.audio.transcriptions.create(
-                model="whisper-1",
-                file=audio_file,
-                language=language
+                model="whisper-1", file=audio_file, language=language
             )
-
         return transcript.text
-
     except Exception as e:
         logger.error(f"Whisper transcription failed: {e}")
-        # Fallback: return placeholder
         return "[Transcription failed - please configure transcription service]"
 
 
 def get_audio_duration(file_path: str) -> Optional[float]:
-    """Get duration of audio file in seconds"""
-    try:
-        # This requires ffmpeg or similar
-        # For now, return None
-        # You can implement this with: librosa, pydub, or ffmpeg
-        return None
-    except:
-        return None
+    """Get duration of audio file in seconds (not yet implemented)."""
+    return None

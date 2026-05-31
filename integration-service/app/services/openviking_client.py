@@ -1,6 +1,12 @@
 """
 OpenViking Client Service
-Manages interaction with OpenViking context database
+Manages interaction with OpenViking context database.
+
+Multi-tenant: build a per-user client via ``OpenVikingClient.for_user(user_id)``
+so the user's stored key + identity are carried on SDK calls, and the local-file
+fallback is namespaced under the user's ov_user_id (so users never collide on
+disk even when the OpenViking SDK is unavailable). The no-arg form is used by
+health checks and falls back to the shared namespace.
 """
 
 import logging
@@ -14,19 +20,35 @@ logger = logging.getLogger(__name__)
 class OpenVikingClient:
     """Client for OpenViking context database"""
 
-    def __init__(self, base_url: str = "http://localhost:1933", api_key: Optional[str] = None):
-        """Initialize OpenViking client"""
-        self.base_url = base_url
+    def __init__(
+        self,
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        account_id: Optional[str] = None,
+        ov_user_id: Optional[str] = None,
+    ):
+        """Initialize OpenViking client.
+
+        Args:
+            base_url: OpenViking base URL (defaults to env OPENVIKING_BASE_URL).
+            api_key: per-user OpenViking key (X-API-Key). None for health checks.
+            account_id: shared OpenViking account (identity header).
+            ov_user_id: the user's OpenViking user id (identity header + on-disk
+                namespace for the local-file fallback).
+        """
+        self.base_url = base_url or os.getenv("OPENVIKING_BASE_URL", "http://localhost:1933")
         self.api_key = api_key
-        self.workspace_root = "viking://user"
+        self.account_id = account_id
+        self.ov_user_id = ov_user_id
+        # Per-user workspace so OpenViking namespaces this user's data.
+        self.workspace_root = (
+            f"viking://user/{ov_user_id}" if ov_user_id else "viking://user"
+        )
 
         # Try to import OpenViking SDK
         try:
             from openviking import AsyncClient
-            self.client = AsyncClient(
-                base_url=base_url,
-                api_key=api_key
-            )
+            self.client = AsyncClient(base_url=self.base_url, api_key=api_key)
             self.sdk_available = True
             logger.info("OpenViking SDK initialized")
         except ImportError:
@@ -34,20 +56,54 @@ class OpenVikingClient:
             self.client = None
             self.sdk_available = False
 
+    @classmethod
+    def for_user(cls, user_id: str) -> "OpenVikingClient":
+        """Build a client scoped to a user using their stored OpenViking key.
+
+        Raises RuntimeError if the user has not been provisioned (no row in
+        openviking_keys) — the caller should ensure /bootstrap ran first.
+        """
+        # Lazy import to avoid a hard Supabase dependency at module load.
+        from app.services import supabase_client
+
+        row = supabase_client.get_openviking_key(user_id)
+        if not row:
+            raise RuntimeError(
+                f"User {user_id} has no OpenViking key; call /api/users/me/bootstrap first."
+            )
+        return cls(
+            api_key=row["user_key"],
+            account_id=row["account_id"],
+            ov_user_id=row["ov_user_id"],
+        )
+
+    def _local_dir(self, ctx_type: str) -> Path:
+        """Local-fallback storage dir, namespaced per user when known."""
+        base = Path("./data/openviking")
+        if self.ov_user_id:
+            base = base / self.ov_user_id
+        return base / ctx_type
+
+    async def _store(self, ctx_type: str, doc_id: str, path: str, content: str) -> str:
+        """Write a document via the SDK if available, else to a local file."""
+        if self.sdk_available and self.client:
+            try:
+                await self.client.write(path, content)
+                logger.info(f"Stored {ctx_type} at {path}")
+                return path
+            except Exception as e:
+                logger.error(f"Failed to store {ctx_type}: {e}")
+                raise
+        local_path = self._local_dir(ctx_type) / f"{doc_id}.md"
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_text(content, encoding="utf-8")
+        logger.info(f"Stored {ctx_type} locally at {local_path}")
+        return path
+
     async def store_email(self, email_data: Dict[str, Any]) -> str:
-        """
-        Store email in OpenViking
-
-        Args:
-            email_data: Email data containing id, subject, body, from, to, date
-
-        Returns:
-            URI of stored email (e.g., viking://user/emails/msg_123)
-        """
+        """Store email in the user's OpenViking namespace."""
         email_id = email_data.get("id", "unknown")
         path = f"{self.workspace_root}/emails/{email_id}.md"
-
-        # Format email as markdown
         content = f"""# {email_data.get('subject', 'No Subject')}
 
 **From**: {email_data.get('from', 'Unknown')}
@@ -59,38 +115,14 @@ class OpenVikingClient:
 
 {email_data.get('body', '')}
 """
-
-        if self.sdk_available and self.client:
-            try:
-                # Use OpenViking SDK to store
-                await self.client.write(path, content)
-                logger.info(f"Stored email at {path}")
-                return path
-            except Exception as e:
-                logger.error(f"Failed to store email: {e}")
-                raise
-        else:
-            # Fallback: store locally
-            local_path = Path(f"./data/openviking/emails/{email_id}.md")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            local_path.write_text(content, encoding="utf-8")
-            logger.info(f"Stored email locally at {local_path}")
-            return path
+        return await self._store("emails", email_id, path, content)
 
     async def store_slack_message(self, message_data: Dict[str, Any]) -> str:
-        """
-        Store Slack message in OpenViking
-
-        Args:
-            message_data: Message data containing channel, user, text, timestamp
-
-        Returns:
-            URI of stored message
-        """
+        """Store Slack message in the user's OpenViking namespace."""
         channel_id = message_data.get("channel", "unknown")
         ts = message_data.get("ts", "unknown").replace(".", "_")
+        doc_id = f"{channel_id}_{ts}"
         path = f"{self.workspace_root}/slack/{channel_id}/{ts}.md"
-
         content = f"""# Slack Message
 
 **Channel**: {message_data.get('channel_name', channel_id)}
@@ -101,38 +133,14 @@ class OpenVikingClient:
 
 {message_data.get('text', '')}
 """
-
         if message_data.get('thread_ts'):
             content += f"\n\n**Thread**: {message_data['thread_ts']}"
-
-        if self.sdk_available and self.client:
-            try:
-                await self.client.write(path, content)
-                logger.info(f"Stored Slack message at {path}")
-                return path
-            except Exception as e:
-                logger.error(f"Failed to store Slack message: {e}")
-                raise
-        else:
-            local_path = Path(f"./data/openviking/slack/{channel_id}/{ts}.md")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            local_path.write_text(content, encoding="utf-8")
-            logger.info(f"Stored Slack message locally at {local_path}")
-            return path
+        return await self._store("slack", doc_id, path, content)
 
     async def store_notion_page(self, page_data: Dict[str, Any]) -> str:
-        """
-        Store Notion page in OpenViking
-
-        Args:
-            page_data: Page data containing id, title, content
-
-        Returns:
-            URI of stored page
-        """
+        """Store Notion page in the user's OpenViking namespace."""
         page_id = page_data.get("id", "unknown")
         path = f"{self.workspace_root}/notion/{page_id}.md"
-
         content = f"""# {page_data.get('title', 'Untitled')}
 
 **Page ID**: {page_id}
@@ -143,35 +151,12 @@ class OpenVikingClient:
 
 {page_data.get('content', '')}
 """
-
-        if self.sdk_available and self.client:
-            try:
-                await self.client.write(path, content)
-                logger.info(f"Stored Notion page at {path}")
-                return path
-            except Exception as e:
-                logger.error(f"Failed to store Notion page: {e}")
-                raise
-        else:
-            local_path = Path(f"./data/openviking/notion/{page_id}.md")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            local_path.write_text(content, encoding="utf-8")
-            logger.info(f"Stored Notion page locally at {local_path}")
-            return path
+        return await self._store("notion", page_id, path, content)
 
     async def store_calendar_event(self, event_data: Dict[str, Any]) -> str:
-        """
-        Store Google Calendar event in OpenViking
-
-        Args:
-            event_data: Event data containing id, summary, start, end, attendees
-
-        Returns:
-            URI of stored event
-        """
+        """Store Google Calendar event in the user's OpenViking namespace."""
         event_id = event_data.get("id", "unknown")
         path = f"{self.workspace_root}/calendar/{event_id}.md"
-
         content = f"""# {event_data.get('summary', 'No Title')}
 
 **Event ID**: {event_id}
@@ -184,35 +169,12 @@ class OpenVikingClient:
 
 {event_data.get('description', '')}
 """
-
-        if self.sdk_available and self.client:
-            try:
-                await self.client.write(path, content)
-                logger.info(f"Stored calendar event at {path}")
-                return path
-            except Exception as e:
-                logger.error(f"Failed to store calendar event: {e}")
-                raise
-        else:
-            local_path = Path(f"./data/openviking/calendar/{event_id}.md")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            local_path.write_text(content, encoding="utf-8")
-            logger.info(f"Stored calendar event locally at {local_path}")
-            return path
+        return await self._store("calendar", event_id, path, content)
 
     async def store_voice_transcript(self, transcript_data: Dict[str, Any]) -> str:
-        """
-        Store voice transcript in OpenViking
-
-        Args:
-            transcript_data: Transcript data containing id, text, timestamp
-
-        Returns:
-            URI of stored transcript
-        """
+        """Store voice transcript in the user's OpenViking namespace."""
         transcript_id = transcript_data.get("id", "unknown")
         path = f"{self.workspace_root}/voice/{transcript_id}.md"
-
         content = f"""# Voice Note
 
 **ID**: {transcript_id}
@@ -224,42 +186,17 @@ class OpenVikingClient:
 
 {transcript_data.get('text', '')}
 """
-
-        if self.sdk_available and self.client:
-            try:
-                await self.client.write(path, content)
-                logger.info(f"Stored voice transcript at {path}")
-                return path
-            except Exception as e:
-                logger.error(f"Failed to store voice transcript: {e}")
-                raise
-        else:
-            local_path = Path(f"./data/openviking/voice/{transcript_id}.md")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            local_path.write_text(content, encoding="utf-8")
-            logger.info(f"Stored voice transcript locally at {local_path}")
-            return path
+        return await self._store("voice", transcript_id, path, content)
 
     async def search_context(
         self,
         query: str,
         filters: Optional[List[str]] = None,
-        limit: int = 10
+        limit: int = 10,
     ) -> List[Dict[str, Any]]:
-        """
-        Search for relevant context in OpenViking
-
-        Args:
-            query: Search query
-            filters: List of context types to filter (e.g., ['emails', 'slack'])
-            limit: Maximum number of results
-
-        Returns:
-            List of matching context items
-        """
+        """Search for relevant context in the user's OpenViking namespace."""
         if self.sdk_available and self.client:
             try:
-                # Use OpenViking search
                 search_paths = []
                 if filters:
                     for filter_type in filters:
@@ -267,45 +204,30 @@ class OpenVikingClient:
                 else:
                     search_paths.append(self.workspace_root)
 
-                results = []
+                results: List[Dict[str, Any]] = []
                 for search_path in search_paths:
                     result = await self.client.search(
-                        path=search_path,
-                        query=query,
-                        limit=limit
+                        path=search_path, query=query, limit=limit
                     )
                     results.extend(result)
-
                 logger.info(f"Found {len(results)} results for query: {query}")
                 return results[:limit]
             except Exception as e:
                 logger.error(f"Search failed: {e}")
                 return []
-        else:
-            logger.warning("Search not available without OpenViking SDK")
-            return []
+        logger.warning("Search not available without OpenViking SDK")
+        return []
 
     async def get_all_context(
-        self,
-        context_types: Optional[List[str]] = None
+        self, context_types: Optional[List[str]] = None
     ) -> Dict[str, List[Dict[str, Any]]]:
-        """
-        Retrieve all context from specified types
-
-        Args:
-            context_types: List of context types (e.g., ['emails', 'slack'])
-
-        Returns:
-            Dictionary mapping context type to list of items
-        """
+        """Retrieve all of the user's context for the given types."""
         if not context_types:
             context_types = ["emails", "slack", "notion", "calendar", "voice"]
 
-        all_context = {}
-
+        all_context: Dict[str, List[Dict[str, Any]]] = {}
         for context_type in context_types:
             path = f"{self.workspace_root}/{context_type}"
-
             if self.sdk_available and self.client:
                 try:
                     items = await self.client.list(path)
@@ -314,8 +236,7 @@ class OpenVikingClient:
                     logger.error(f"Failed to list {context_type}: {e}")
                     all_context[context_type] = []
             else:
-                # Fallback: read from local filesystem
-                local_path = Path(f"./data/openviking/{context_type}")
+                local_path = self._local_dir(context_type)
                 if local_path.exists():
                     files = list(local_path.rglob("*.md"))
                     all_context[context_type] = [
@@ -324,5 +245,4 @@ class OpenVikingClient:
                     ]
                 else:
                     all_context[context_type] = []
-
         return all_context
