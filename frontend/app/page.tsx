@@ -1,15 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { Mic, MessageCircle, Database, Activity } from "lucide-react";
+import { Mic, MessageCircle, Database, Activity, Loader2 } from "lucide-react";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import ChatInterface from "@/components/ChatInterface";
 import DataSourcesPanel from "@/components/DataSourcesPanel";
 import SimulationsList from "@/components/SimulationsList";
 import ProfileIcon from "@/components/ProfileIcon";
+import LoginScreen from "@/components/LoginScreen";
+import { useAuth } from "@/lib/auth";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<"chat" | "voice" | "data" | "simulations">("chat");
+  const { session, loading } = useAuth();
+
+  // While restoring the session from storage, avoid flashing the login screen.
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+        <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginScreen />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">

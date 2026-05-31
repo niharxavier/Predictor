@@ -12,7 +12,7 @@ import os
 
 from pathlib import Path
 
-from app.routers import ingest, prediction, voice, auth
+from app.routers import ingest, prediction, voice, auth, users
 from app.services.openviking_client import OpenVikingClient
 
 # Load from the single project-root .env (Predictor/.env)
@@ -72,6 +72,7 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(users.router, prefix="/api/users", tags=["Users"])
 app.include_router(auth.router, prefix="/api/auth", tags=["OAuth Authentication"])
 app.include_router(ingest.router, prefix="/api/ingest", tags=["Data Ingestion"])
 app.include_router(prediction.router, prefix="/api/predict", tags=["Prediction"])

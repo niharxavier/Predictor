@@ -1,6 +1,7 @@
 /**
  * API Client for Life Predictor
  */
+import { supabase } from "./supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -12,15 +13,31 @@ class APIError extends Error {
   }
 }
 
+/** Current Supabase access token, or null if signed out. */
+async function getAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+/** Build headers with the bearer token attached when authenticated. */
+async function authHeaders(
+  extra: HeadersInit = {}
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...(extra as Record<string, string>) };
+  const token = await getAccessToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  return headers;
+}
+
 async function fetchAPI(endpoint: string, options: RequestInit = {}) {
   const url = `${API_URL}${endpoint}`;
 
   const response = await fetch(url, {
     ...options,
-    headers: {
+    headers: await authHeaders({
       "Content-Type": "application/json",
       ...options.headers,
-    },
+    }),
   });
 
   if (!response.ok) {
@@ -108,8 +125,10 @@ export async function uploadVoice(
     formData.append("language", language);
   }
 
+  // Note: don't set Content-Type — the browser sets the multipart boundary.
   const response = await fetch(`${API_URL}/api/voice/upload`, {
     method: "POST",
+    headers: await authHeaders(),
     body: formData,
   });
 

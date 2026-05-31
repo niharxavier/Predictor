@@ -38,3 +38,9 @@ openai==1.10.0
 
 # Utilities
 python-dateutil==2.8.2
+
+# Supabase (Postgres + Auth) — multi-tenant user/session/token store
+supabase==2.7.4
+
+# JWT verification (Supabase asymmetric JWTs via JWKS)
+PyJWT[crypto]==2.9.0
