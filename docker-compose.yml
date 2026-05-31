@@ -13,8 +13,13 @@ services:
     volumes:
       - ./OpenViking/data:/app/data
       - ./OpenViking/ov.conf:/app/ov.conf:ro
+      - ./OpenViking/entrypoint.sh:/app/entrypoint.sh:ro
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    command: []
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENVIKING_ROOT_API_KEY=${OPENVIKING_ROOT_API_KEY}
     networks:
       - predictor-network
     restart: unless-stopped
@@ -66,12 +71,19 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - OPENVIKING_BASE_URL=http://openviking:1933
+      - OPENVIKING_ROOT_API_KEY=${OPENVIKING_ROOT_API_KEY}
+      - OPENVIKING_ACCOUNT_ID=${OPENVIKING_ACCOUNT_ID:-predictor}
       - MIROFISH_BASE_URL=http://mirofish-backend:5001
       - GMAIL_CLIENT_ID=${GMAIL_CLIENT_ID}
       - GMAIL_CLIENT_SECRET=${GMAIL_CLIENT_SECRET}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
       - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
       - NOTION_API_KEY=${NOTION_API_KEY}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
     depends_on:
       - openviking
       - mirofish-backend
@@ -94,6 +106,8 @@ services:
       - "3000:3000"
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
     depends_on:
       - integration-service
     networks:
