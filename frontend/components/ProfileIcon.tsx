@@ -7,6 +7,9 @@ import { useAuth } from "@/lib/auth";
 export default function ProfileIcon() {
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  // Google avatars (lh3.googleusercontent.com) can 403 on referrer; if the
+  // image fails to load we fall back to the initials badge.
+  const [imgError, setImgError] = useState(false);
 
   if (!user) return null;
 
@@ -31,11 +34,13 @@ export default function ProfileIcon() {
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 group"
       >
-        {avatarUrl ? (
+        {avatarUrl && !imgError ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={avatarUrl}
             alt={name}
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
             className="w-10 h-10 rounded-full object-cover"
           />
         ) : (
@@ -53,11 +58,13 @@ export default function ProfileIcon() {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-800 border border-white/10 shadow-xl z-20 p-4">
             <div className="flex items-center gap-3 mb-3">
-              {avatarUrl ? (
+              {avatarUrl && !imgError ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarUrl}
                   alt={name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgError(true)}
                   className="w-12 h-12 rounded-full object-cover"
                 />
               ) : (
