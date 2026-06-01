@@ -774,15 +774,25 @@ class SimulationRunner:
         state = cls.get_run_state(simulation_id)
         if not state:
             raise ValueError(f"模拟不存在: {simulation_id}")
-        
-        if state.runner_status not in [RunnerStatus.RUNNING, RunnerStatus.PAUSED]:
-            raise ValueError(f"模拟未在运行: {simulation_id}, status={state.runner_status}")
-        
+
+        # The reddit/twitter runner stays alive in wait-for-commands mode even
+        # after its rounds finish (status becomes COMPLETED). So allow stopping
+        # whenever a live process exists — not only when logically RUNNING/PAUSED.
+        process = cls._processes.get(simulation_id)
+        process_alive = process is not None and process.poll() is None
+
+        if state.runner_status not in [RunnerStatus.RUNNING, RunnerStatus.PAUSED] and not process_alive:
+            # Nothing to terminate — treat as an idempotent no-op.
+            logger.info(
+                f"stop_simulation: nothing to stop for {simulation_id} "
+                f"(status={state.runner_status}, process_alive=False)"
+            )
+            return state
+
         state.runner_status = RunnerStatus.STOPPING
         cls._save_run_state(state)
-        
+
         # 终止进程
-        process = cls._processes.get(simulation_id)
         if process and process.poll() is None:
             try:
                 cls._terminate_process(process, simulation_id)

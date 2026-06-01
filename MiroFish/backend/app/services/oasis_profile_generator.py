@@ -9,6 +9,7 @@ OASIS Agent Profile生成器
 """
 
 import json
+import os
 import random
 import time
 from typing import Dict, Any, List, Optional
@@ -177,16 +178,25 @@ class OasisProfileGenerator:
     ]
     
     def __init__(
-        self, 
+        self,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         model_name: Optional[str] = None,
         zep_api_key: Optional[str] = None,
-        graph_id: Optional[str] = None
+        graph_id: Optional[str] = None,
+        simulation_requirement: Optional[str] = None,
+        output_language: Optional[str] = None
     ):
         self.api_key = api_key or Config.LLM_API_KEY
         self.base_url = base_url or Config.LLM_BASE_URL
         self.model_name = model_name or Config.LLM_MODEL_NAME
+        # Persona output language: explicit arg > REPORT_LANGUAGE env > detect
+        # from the simulation requirement (CJK → Chinese, otherwise English).
+        self.output_language = output_language or os.getenv("REPORT_LANGUAGE") or (
+            "中文 (Chinese)"
+            if any(0x4E00 <= ord(c) <= 0x9FFF for c in (simulation_requirement or ""))
+            else "English"
+        )
         
         if not self.api_key:
             raise ValueError("LLM_API_KEY 未配置")
@@ -662,8 +672,13 @@ class OasisProfileGenerator:
     
     def _get_system_prompt(self, is_individual: bool) -> str:
         """获取系统提示词"""
-        base_prompt = "你是社交媒体用户画像生成专家。生成详细、真实的人设用于舆论模拟,最大程度还原已有现实情况。必须返回有效的JSON格式，所有字符串值不能包含未转义的换行符。使用中文。"
-        return base_prompt
+        return (
+            "You are an expert at generating social-media user personas for "
+            "opinion simulation. Produce detailed, realistic personas that closely "
+            "reflect the available real-world context. Return valid JSON only; "
+            "string values must not contain unescaped newlines. "
+            f"Write ALL persona text in {self.output_language}."
+        )
     
     def _build_individual_persona_prompt(
         self,

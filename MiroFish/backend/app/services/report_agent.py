@@ -1841,10 +1841,13 @@ class ReportAgent:
         except Exception as e:
             logger.warning(f"获取报告内容失败: {e}")
         
-        system_prompt = CHAT_SYSTEM_PROMPT_TEMPLATE.format(
-            simulation_requirement=self.simulation_requirement,
-            report_content=report_content if report_content else "（暂无报告）",
-            tools_description=self._get_tools_description(),
+        system_prompt = (
+            LANGUAGE_DIRECTIVE_TEMPLATE.format(output_language=self.output_language)
+            + CHAT_SYSTEM_PROMPT_TEMPLATE.format(
+                simulation_requirement=self.simulation_requirement,
+                report_content=report_content if report_content else "(no report yet)",
+                tools_description=self._get_tools_description(),
+            )
         )
 
         # 构建消息

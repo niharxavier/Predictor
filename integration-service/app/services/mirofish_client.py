@@ -146,6 +146,25 @@ class MiroFishClient:
         logger.info(f"Simulation {simulation_id} started")
 
     # ------------------------------------------------------------------
+    # Stop / cleanup
+    # ------------------------------------------------------------------
+    async def stop_simulation(self, simulation_id: str) -> None:
+        """POST /api/simulation/stop — terminate the runner subprocess.
+
+        The reddit/twitter runner stays alive in wait-for-commands mode after
+        its rounds finish, so we explicitly stop it once the report is done to
+        avoid orphaned processes piling up.
+        """
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            r = await client.post(
+                f"{self.base_url}/api/simulation/stop",
+                json={"simulation_id": simulation_id},
+            )
+            if r.is_error:
+                raise RuntimeError(f"Simulation stop HTTP {r.status_code}: {r.text}")
+        logger.info(f"Simulation {simulation_id} stopped")
+
+    # ------------------------------------------------------------------
     # Status & results
     # ------------------------------------------------------------------
     async def get_run_status(self, simulation_id: str) -> Dict[str, Any]:

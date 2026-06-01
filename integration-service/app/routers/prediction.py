@@ -110,6 +110,7 @@ Simulate likely consequences, second-order effects, risks, and practical recomme
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
     """Full MiroFish pipeline executed in the background for one user."""
     mf = MiroFishClient()
+    sim_id = None
     try:
         supabase_client.update_simulation(
             simulation_id, status="running", updated_at=supabase_client.utcnow_iso()
@@ -161,6 +162,16 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
             error=str(exc),
             updated_at=supabase_client.utcnow_iso(),
         )
+    finally:
+        # The MiroFish runner stays alive in wait-for-commands mode; stop it so
+        # subprocesses don't pile up. Best-effort — never fail the pipeline here.
+        if sim_id:
+            try:
+                await mf.stop_simulation(sim_id)
+            except Exception as stop_err:
+                logger.warning(
+                    f"[{simulation_id}] failed to stop MiroFish sim {sim_id}: {stop_err}"
+                )
 
 
 @router.post("", response_model=PredictionResponse)
