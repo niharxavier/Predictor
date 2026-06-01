@@ -118,6 +118,45 @@ export async function listSimulations(): Promise<{ simulations: SimulationListIt
   return fetchAPI("/api/predict/list");
 }
 
+// Agents (personas) for a simulation
+export interface SimulationAgents {
+  simulation_id: string;
+  count: number;
+  agents: Array<Record<string, any>>;
+}
+
+export async function getSimulationAgents(id: string): Promise<SimulationAgents> {
+  return fetchAPI(`/api/predict/${id}/agents`);
+}
+
+// Knowledge graph (Causality Tree) for a simulation
+export interface GraphNode {
+  uuid: string;
+  name: string;
+  labels: string[];
+  summary: string;
+  attributes: Record<string, any>;
+}
+
+export interface GraphEdge {
+  uuid: string;
+  name: string; // relationship label
+  fact: string;
+  source_node_name: string;
+  target_node_name: string;
+}
+
+export interface SimulationGraph {
+  simulation_id: string;
+  graph_id: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export async function getSimulationGraph(id: string): Promise<SimulationGraph> {
+  return fetchAPI(`/api/predict/${id}/graph`);
+}
+
 // Voice API
 export interface TranscriptionResponse {
   transcript_id: string;

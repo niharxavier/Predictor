@@ -264,3 +264,60 @@ async def list_simulations(user: AuthedUser = Depends(require_user)):
             for s in sims
         ]
     }
+
+
+def _owned_mirofish_sim(simulation_id: str, user: AuthedUser) -> str:
+    """Return the caller-owned simulation's MiroFish id, or raise 404/409."""
+    sim = supabase_client.get_simulation(simulation_id, user.id)
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation not found")
+    mf_sim = sim.get("mirofish_simulation_id")
+    if not mf_sim:
+        raise HTTPException(status_code=409, detail="Simulation is not ready yet")
+    return mf_sim
+
+
+@router.get("/{simulation_id}/agents")
+async def get_simulation_agents(
+    simulation_id: str,
+    user: AuthedUser = Depends(require_user),
+):
+    """Agent personas for the caller's simulation (powers the Agents view)."""
+    mf_sim = _owned_mirofish_sim(simulation_id, user)
+    try:
+        data = await MiroFishClient().get_simulation_profiles(mf_sim)
+    except Exception as e:
+        logger.error(f"[{simulation_id}] agents fetch failed: {e}")
+        raise HTTPException(status_code=502, detail="Failed to load agents")
+    return {
+        "simulation_id": simulation_id,
+        "count": data.get("count", 0),
+        "agents": data.get("profiles", []),
+    }
+
+
+@router.get("/{simulation_id}/graph")
+async def get_simulation_graph(
+    simulation_id: str,
+    user: AuthedUser = Depends(require_user),
+):
+    """Knowledge graph (entities + relationships) for the Causality Tree view."""
+    mf_sim = _owned_mirofish_sim(simulation_id, user)
+    mf = MiroFishClient()
+    try:
+        detail = await mf.get_simulation_detail(mf_sim)
+        graph_id = detail.get("graph_id")
+        if not graph_id:
+            raise HTTPException(status_code=409, detail="No graph for this simulation")
+        data = await mf.get_graph_data(graph_id)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"[{simulation_id}] graph fetch failed: {e}")
+        raise HTTPException(status_code=502, detail="Failed to load graph")
+    return {
+        "simulation_id": simulation_id,
+        "graph_id": graph_id,
+        "nodes": data.get("nodes", []),
+        "edges": data.get("edges", []),
+    }

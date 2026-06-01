@@ -221,6 +221,38 @@ class MiroFishClient:
             return None
 
     # ------------------------------------------------------------------
+    # Detail / agents / graph (for the Agents + Causality Tree views)
+    # ------------------------------------------------------------------
+    async def get_simulation_detail(self, simulation_id: str) -> Dict[str, Any]:
+        """GET /api/simulation/{simulation_id} → simulation state (incl. graph_id)."""
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            r = await client.get(f"{self.base_url}/api/simulation/{simulation_id}")
+            r.raise_for_status()
+            body = r.json()
+        return body.get("data", {})
+
+    async def get_simulation_profiles(
+        self, simulation_id: str, platform: str = "reddit"
+    ) -> Dict[str, Any]:
+        """GET /api/simulation/{simulation_id}/profiles → {platform, count, profiles}."""
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            r = await client.get(
+                f"{self.base_url}/api/simulation/{simulation_id}/profiles",
+                params={"platform": platform},
+            )
+            r.raise_for_status()
+            body = r.json()
+        return body.get("data", {})
+
+    async def get_graph_data(self, graph_id: str) -> Dict[str, Any]:
+        """GET /api/graph/data/{graph_id} → {nodes, edges, node_count, edge_count}."""
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            r = await client.get(f"{self.base_url}/api/graph/data/{graph_id}")
+            r.raise_for_status()
+            body = r.json()
+        return body.get("data", {})
+
+    # ------------------------------------------------------------------
     # Internal: poll a MiroFish task until completed or failed
     # ------------------------------------------------------------------
     async def _poll_task(
