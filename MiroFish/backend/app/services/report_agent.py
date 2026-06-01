@@ -652,9 +652,9 @@ SECTION_SYSTEM_PROMPT_TEMPLATE = """\
    - 这些引用是模拟预测的核心证据
 
 3. 【语言一致性 - 引用内容必须翻译为报告语言】
-   - 工具返回的内容可能包含英文或中英文混杂的表述
-   - 如果模拟需求和材料原文是中文的，报告必须全部使用中文撰写
-   - 当你引用工具返回的英文或中英混杂内容时，必须将其翻译为流畅的中文后再写入报告
+   - 报告必须全部使用「{output_language}」撰写（见顶部最高优先级的输出语言要求）
+   - 工具返回的内容可能是其他语言或多语言混杂
+   - 当你引用工具返回的内容时，必须先将其翻译为流畅自然的「{output_language}」再写入报告
    - 翻译时保持原意不变，确保表述自然通顺
    - 这一规则同时适用于正文和引用块（> 格式）中的内容
 
@@ -856,6 +856,38 @@ CHAT_SYSTEM_PROMPT_TEMPLATE = """\
 CHAT_OBSERVATION_SUFFIX = "\n\n请简洁回答问题。"
 
 
+# ── 输出语言控制 ──
+
+def detect_output_language(text: str) -> str:
+    """决定报告输出语言。
+
+    - 环境变量 REPORT_LANGUAGE 可强制指定（如 "English" / "中文 (Chinese)"）。
+    - 否则按模拟需求文本自动判断：含中日韩统一表意文字 → 中文，否则 → 英文。
+
+    这样英文提问得到英文报告，中文提问得到中文报告。
+    """
+    forced = os.getenv("REPORT_LANGUAGE")
+    if forced:
+        return forced
+    for ch in text or "":
+        # CJK Unified Ideographs (U+4E00–U+9FFF); ASCII-safe code-point check
+        if 0x4E00 <= ord(ch) <= 0x9FFF:
+            return "中文 (Chinese)"
+    return "English"
+
+
+LANGUAGE_DIRECTIVE_TEMPLATE = """\
+【OUTPUT LANGUAGE — HIGHEST PRIORITY / 输出语言（最高优先级）】
+Write the ENTIRE report in {output_language}: the title, the summary, all
+section body text, bold labels, lists, and every quoted passage. This
+instruction has the HIGHEST priority and OVERRIDES any other language
+guidance that may appear below. If retrieved tool results are in another
+language, translate them into {output_language} while preserving the
+original meaning. 必须用 {output_language} 撰写整个报告。
+
+"""
+
+
 # ═══════════════════════════════════════════════════════════════
 # ReportAgent 主类
 # ═══════════════════════════════════════════════════════════════
@@ -901,7 +933,9 @@ class ReportAgent:
         self.graph_id = graph_id
         self.simulation_id = simulation_id
         self.simulation_requirement = simulation_requirement
-        
+        # 报告输出语言（按提问语言自动判断，可用 REPORT_LANGUAGE 覆盖）
+        self.output_language = detect_output_language(simulation_requirement)
+
         self.llm = llm_client or LLMClient()
         self.zep_tools = zep_tools or ZepToolsService()
         
@@ -1162,7 +1196,10 @@ class ReportAgent:
         if progress_callback:
             progress_callback("planning", 30, "正在生成报告大纲...")
         
-        system_prompt = PLAN_SYSTEM_PROMPT
+        system_prompt = (
+            LANGUAGE_DIRECTIVE_TEMPLATE.format(output_language=self.output_language)
+            + PLAN_SYSTEM_PROMPT
+        )
         user_prompt = PLAN_USER_PROMPT_TEMPLATE.format(
             simulation_requirement=self.simulation_requirement,
             total_nodes=context.get('graph_statistics', {}).get('total_nodes', 0),
@@ -1251,12 +1288,16 @@ class ReportAgent:
         if self.report_logger:
             self.report_logger.log_section_start(section.title, section_index)
         
-        system_prompt = SECTION_SYSTEM_PROMPT_TEMPLATE.format(
-            report_title=outline.title,
-            report_summary=outline.summary,
-            simulation_requirement=self.simulation_requirement,
-            section_title=section.title,
-            tools_description=self._get_tools_description(),
+        system_prompt = (
+            LANGUAGE_DIRECTIVE_TEMPLATE.format(output_language=self.output_language)
+            + SECTION_SYSTEM_PROMPT_TEMPLATE.format(
+                report_title=outline.title,
+                report_summary=outline.summary,
+                simulation_requirement=self.simulation_requirement,
+                section_title=section.title,
+                tools_description=self._get_tools_description(),
+                output_language=self.output_language,
+            )
         )
 
         # 构建用户prompt - 每个已完成章节各传入最大4000字
