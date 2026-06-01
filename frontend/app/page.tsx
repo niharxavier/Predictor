@@ -29,8 +29,10 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      {/* Header */}
-      <header className="border-b border-purple-500/20 bg-black/20 backdrop-blur-sm">
+      {/* Header — relative + high z so the profile dropdown paints above the
+          main content's backdrop-blur stacking context (which otherwise covers
+          the lower "Sign out" row). */}
+      <header className="relative z-50 border-b border-purple-500/20 bg-black/20 backdrop-blur-sm">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
