@@ -587,11 +587,36 @@ class RedditSimulationRunner:
         # 初始化IPC处理器
         self.ipc_handler = IPCHandler(self.simulation_dir, self.env, self.agent_graph)
         self.ipc_handler.update_status("running")
-        
+
+        # 进度/动作日志：写入 reddit/actions.jsonl，供后端 SimulationRunner._monitor_simulation
+        # 解析，从而更新 run_state.json（current_round / actions_count / 完成状态）。
+        # 没有这个，run-status 会一直停在 0% 且永不标记完成（进程在等待命令模式下不退出）。
+        try:
+            from action_logger import PlatformActionLogger
+            from run_parallel_simulation import (
+                fetch_new_actions_from_db,
+                get_agent_names_from_config,
+            )
+            action_logger = PlatformActionLogger("reddit", self.simulation_dir)
+            agent_names = get_agent_names_from_config(self.config)
+            action_logger.log_simulation_start(self.config)
+        except Exception as e:
+            print(f"  警告: 无法初始化进度日志，run-status 将不会更新: {e}")
+            action_logger = None
+            agent_names = {}
+        db_path = self._get_db_path()
+        total_actions = 0
+        last_rowid = 0
+
         # 执行初始事件
         event_config = self.config.get("event_config", {})
         initial_posts = event_config.get("initial_posts", [])
         
+        # round 0 = 初始事件阶段
+        if action_logger:
+            action_logger.log_round_start(0, 0)
+        initial_action_count = 0
+
         if initial_posts:
             print(f"执行初始事件 ({len(initial_posts)}条初始帖子)...")
             initial_actions = {}
@@ -618,7 +643,26 @@ class RedditSimulationRunner:
             if initial_actions:
                 await self.env.step(initial_actions)
                 print(f"  已发布 {len(initial_actions)} 条初始帖子")
-        
+
+                # 记录初始帖子动作（从数据库读取实际写入的内容）
+                if action_logger:
+                    actual_actions, last_rowid = fetch_new_actions_from_db(
+                        db_path, last_rowid, agent_names
+                    )
+                    for action_data in actual_actions:
+                        action_logger.log_action(
+                            round_num=0,
+                            agent_id=action_data["agent_id"],
+                            agent_name=action_data["agent_name"],
+                            action_type=action_data["action_type"],
+                            action_args=action_data["action_args"],
+                        )
+                        total_actions += 1
+                        initial_action_count += 1
+
+        if action_logger:
+            action_logger.log_round_end(0, initial_action_count)
+
         # 主模拟循环
         print("\n开始模拟循环...")
         start_time = datetime.now()
@@ -631,17 +675,41 @@ class RedditSimulationRunner:
             active_agents = self._get_active_agents_for_round(
                 self.env, simulated_hour, round_num
             )
-            
+
+            # 无论是否有活跃agent，都记录round开始/结束，使进度持续推进
+            if action_logger:
+                action_logger.log_round_start(round_num + 1, simulated_hour)
+
             if not active_agents:
+                if action_logger:
+                    action_logger.log_round_end(round_num + 1, 0)
                 continue
-            
+
             actions = {
                 agent: LLMAction()
                 for _, agent in active_agents
             }
-            
+
             await self.env.step(actions)
-            
+
+            # 从数据库读取本轮实际执行的动作并记录
+            round_action_count = 0
+            if action_logger:
+                actual_actions, last_rowid = fetch_new_actions_from_db(
+                    db_path, last_rowid, agent_names
+                )
+                for action_data in actual_actions:
+                    action_logger.log_action(
+                        round_num=round_num + 1,
+                        agent_id=action_data["agent_id"],
+                        agent_name=action_data["agent_name"],
+                        action_type=action_data["action_type"],
+                        action_args=action_data["action_args"],
+                    )
+                    total_actions += 1
+                    round_action_count += 1
+                action_logger.log_round_end(round_num + 1, round_action_count)
+
             if (round_num + 1) % 10 == 0 or round_num == 0:
                 elapsed = (datetime.now() - start_time).total_seconds()
                 progress = (round_num + 1) / total_rounds * 100
@@ -654,6 +722,11 @@ class RedditSimulationRunner:
         print(f"\n模拟循环完成!")
         print(f"  - 总耗时: {total_elapsed:.1f}秒")
         print(f"  - 数据库: {db_path}")
+
+        # 标记 Reddit 平台模拟完成。后端监控线程读到该事件后会把 run_state.json
+        # 置为 completed —— 即使进程随后进入等待命令模式不退出，run-status 也会显示完成。
+        if action_logger:
+            action_logger.log_simulation_end(total_rounds, total_actions)
         
         # 是否进入等待命令模式
         if self.wait_for_commands:
