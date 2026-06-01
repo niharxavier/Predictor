@@ -14,14 +14,24 @@ from __future__ import annotations
 import logging
 import os
 import asyncio
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.security import AuthedUser, require_user
 from app.services import openviking_admin, supabase_client
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+class GoogleTokensRequest(BaseModel):
+    provider_token: str
+    provider_refresh_token: Optional[str] = None
+    expires_at: Optional[str] = None  # ISO8601; defaults to now + 1h
+    scopes: Optional[list[str]] = None
 
 
 def _existing_response(row: dict) -> dict:
@@ -110,3 +120,47 @@ async def bootstrap(user: AuthedUser = Depends(require_user)):
         "account_id": account_id,
         "ov_user_id": user.id,
     }
+
+
+@router.post("/me/google-tokens")
+async def store_google_tokens(
+    body: GoogleTokensRequest,
+    user: AuthedUser = Depends(require_user),
+):
+    """Persist the Google provider tokens Supabase returned at sign-in.
+
+    Google only returns a refresh_token on first consent, so on later sign-ins
+    `provider_refresh_token` is null — in that case we keep the one we already
+    have rather than wiping it.
+    """
+    # Resolve expiry: trust the client value if given, else assume 1 hour.
+    expires_at = None
+    if body.expires_at:
+        try:
+            expires_at = datetime.fromisoformat(body.expires_at.replace("Z", "+00:00"))
+        except ValueError:
+            expires_at = None
+    if expires_at is None:
+        expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+
+    # Preserve an existing refresh_token when the new payload doesn't carry one.
+    refresh_token = body.provider_refresh_token
+    if not refresh_token:
+        existing = supabase_client.get_oauth_tokens(user.id, "google")
+        if existing:
+            refresh_token = existing.get("refresh_token")
+
+    try:
+        supabase_client.upsert_oauth_tokens(
+            user_id=user.id,
+            provider="google",
+            access_token=body.provider_token,
+            refresh_token=refresh_token,
+            expires_at=expires_at,
+            scopes=body.scopes or [],
+        )
+    except Exception as e:
+        logger.error("upsert_oauth_tokens failed: %s", e)
+        raise HTTPException(status_code=502, detail="Failed to store Google tokens")
+
+    return {"stored": True, "has_refresh_token": bool(refresh_token)}

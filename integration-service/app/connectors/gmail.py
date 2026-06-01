@@ -16,8 +16,15 @@ logger = logging.getLogger(__name__)
 class GmailConnector:
     """Connector for Gmail API"""
 
-    def __init__(self):
-        """Initialize Gmail connector"""
+    def __init__(self, credentials=None):
+        """Initialize Gmail connector.
+
+        Args:
+            credentials: a google.oauth2.credentials.Credentials for the
+                current user (multi-tenant path). When provided, the connector
+                uses it directly and skips all file/CLI fallbacks.
+        """
+        self.credentials = credentials
         self.credentials_file = os.getenv(
             "GMAIL_CREDENTIALS_FILE",
             "./credentials/gmail_credentials.json"
@@ -38,6 +45,12 @@ class GmailConnector:
             import json
             import pickle
             from pathlib import Path
+
+            # Multi-tenant path: per-user credentials supplied by the caller.
+            if self.credentials is not None:
+                self.service = build('gmail', 'v1', credentials=self.credentials)
+                logger.info("Gmail authenticated with per-user credentials")
+                return
 
             SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
 

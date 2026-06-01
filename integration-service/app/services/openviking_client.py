@@ -171,6 +171,23 @@ class OpenVikingClient:
 """
         return await self._store("calendar", event_id, path, content)
 
+    async def store_drive_file(self, file_data: Dict[str, Any]) -> str:
+        """Store a Google Drive file in the user's OpenViking namespace."""
+        file_id = file_data.get("id", "unknown")
+        path = f"{self.workspace_root}/drive/{file_id}.md"
+        content = f"""# {file_data.get('name', 'Untitled')}
+
+**File ID**: {file_id}
+**Type**: {file_data.get('mimeType', 'Unknown')}
+**Modified**: {file_data.get('modified', 'Unknown')}
+**Link**: {file_data.get('link', 'N/A')}
+
+---
+
+{file_data.get('content', '')}
+"""
+        return await self._store("drive", file_id, path, content)
+
     async def store_voice_transcript(self, transcript_data: Dict[str, Any]) -> str:
         """Store voice transcript in the user's OpenViking namespace."""
         transcript_id = transcript_data.get("id", "unknown")

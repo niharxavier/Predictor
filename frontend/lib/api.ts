@@ -203,6 +203,27 @@ export async function ingestCalendar(params: {
   });
 }
 
+export async function ingestDrive(params: {
+  max_results?: number;
+}): Promise<IngestResponse> {
+  return fetchAPI("/api/ingest/drive", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export interface IngestStatus {
+  google_connected: boolean;
+  connectors: Record<
+    string,
+    { configured: boolean; connected?: boolean; status: string }
+  >;
+}
+
+export async function getIngestStatus(): Promise<IngestStatus> {
+  return fetchAPI("/api/ingest/status");
+}
+
 // Health check
 export async function healthCheck(): Promise<any> {
   return fetchAPI("/api/health");

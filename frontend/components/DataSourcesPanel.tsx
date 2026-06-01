@@ -1,90 +1,134 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Mail, MessageSquare, FileText, Calendar, Loader2, CheckCircle2, Link as LinkIcon, Unlink } from "lucide-react";
-import { ingestEmails, ingestSlack, ingestNotion, ingestCalendar } from "@/lib/api";
+import {
+  Mail,
+  MessageSquare,
+  FileText,
+  Calendar,
+  HardDrive,
+  Loader2,
+  CheckCircle2,
+  Link as LinkIcon,
+  Unlink,
+} from "lucide-react";
+import {
+  ingestEmails,
+  ingestSlack,
+  ingestNotion,
+  ingestCalendar,
+  ingestDrive,
+  getIngestStatus,
+} from "@/lib/api";
 
 interface DataSource {
   id: string;
   name: string;
   icon: React.ReactNode;
   description: string;
-  serviceKey: string; // Key for OAuth service (google, slack, notion)
+  // "google" sources are authorized by the Supabase Google sign-in itself;
+  // "legacy" sources still use the per-service /api/auth OAuth flow.
+  provider: "google" | "legacy";
+  serviceKey: string; // legacy OAuth service key (slack, notion)
   ingestFn: () => Promise<any>;
 }
+
+const dataSources: DataSource[] = [
+  {
+    id: "gmail",
+    name: "Gmail",
+    icon: <Mail className="w-6 h-6" />,
+    description: "Import emails from the last 30 days",
+    provider: "google",
+    serviceKey: "google",
+    ingestFn: () => ingestEmails({ max_results: 100, days_back: 30 }),
+  },
+  {
+    id: "calendar",
+    name: "Google Calendar",
+    icon: <Calendar className="w-6 h-6" />,
+    description: "Import calendar events (30 days back, 30 days forward)",
+    provider: "google",
+    serviceKey: "google",
+    ingestFn: () => ingestCalendar({ days_back: 30, days_forward: 30 }),
+  },
+  {
+    id: "drive",
+    name: "Google Drive",
+    icon: <HardDrive className="w-6 h-6" />,
+    description: "Import your 50 most recently modified files",
+    provider: "google",
+    serviceKey: "google",
+    ingestFn: () => ingestDrive({ max_results: 50 }),
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    icon: <MessageSquare className="w-6 h-6" />,
+    description: "Import Slack messages from the last 30 days",
+    provider: "legacy",
+    serviceKey: "slack",
+    ingestFn: () => ingestSlack({ days_back: 30, include_threads: true }),
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    icon: <FileText className="w-6 h-6" />,
+    description: "Import all accessible Notion pages",
+    provider: "legacy",
+    serviceKey: "notion",
+    ingestFn: () => ingestNotion({ include_archived: false }),
+  },
+];
 
 export default function DataSourcesPanel() {
   const [loadingSource, setLoadingSource] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, any>>({});
-  const [connectedServices, setConnectedServices] = useState<Record<string, boolean>>({});
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [legacyConnected, setLegacyConnected] = useState<Record<string, boolean>>({});
   const [loadingAuth, setLoadingAuth] = useState(false);
 
-  const dataSources: DataSource[] = [
-    {
-      id: "gmail",
-      name: "Gmail",
-      icon: <Mail className="w-6 h-6" />,
-      description: "Import emails from the last 30 days",
-      serviceKey: "google",
-      ingestFn: () => ingestEmails({ max_results: 100, days_back: 30 }),
-    },
-    {
-      id: "slack",
-      name: "Slack",
-      icon: <MessageSquare className="w-6 h-6" />,
-      description: "Import Slack messages from the last 30 days",
-      serviceKey: "slack",
-      ingestFn: () => ingestSlack({ days_back: 30, include_threads: true }),
-    },
-    {
-      id: "notion",
-      name: "Notion",
-      icon: <FileText className="w-6 h-6" />,
-      description: "Import all accessible Notion pages",
-      serviceKey: "notion",
-      ingestFn: () => ingestNotion({ include_archived: false }),
-    },
-    {
-      id: "calendar",
-      name: "Google Calendar",
-      icon: <Calendar className="w-6 h-6" />,
-      description: "Import calendar events (30 days back, 30 days forward)",
-      serviceKey: "google",
-      ingestFn: () => ingestCalendar({ days_back: 30, days_forward: 30 }),
-    },
-  ];
-
-  // Check auth status on mount
   useEffect(() => {
-    checkAuthStatus();
+    refreshStatus();
   }, []);
 
-  const checkAuthStatus = async () => {
+  const refreshStatus = async () => {
+    // Google connection comes from the authed per-user ingest status.
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const status = await getIngestStatus();
+      setGoogleConnected(status.google_connected);
+    } catch (error) {
+      console.error("Failed to check ingest status:", error);
+    }
+    // Slack/Notion still use the legacy single-user auth status.
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       const response = await fetch(`${apiUrl}/api/auth/status?user_id=default`);
       const data = await response.json();
-      setConnectedServices(data.connected_services || {});
+      setLegacyConnected(data.connected_services || {});
     } catch (error) {
-      console.error('Failed to check auth status:', error);
+      console.error("Failed to check legacy auth status:", error);
     }
   };
 
+  const isConnected = (source: DataSource) =>
+    source.provider === "google"
+      ? googleConnected
+      : !!legacyConnected[source.serviceKey];
+
   const handleConnect = (serviceKey: string) => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    // Redirect to OAuth flow
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     window.location.href = `${apiUrl}/api/auth/${serviceKey}/connect`;
   };
 
   const handleDisconnect = async (serviceKey: string) => {
     setLoadingAuth(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       await fetch(`${apiUrl}/api/auth/disconnect/${serviceKey}?user_id=default`, {
-        method: 'POST'
+        method: "POST",
       });
-      await checkAuthStatus();
-      alert(`${serviceKey} disconnected successfully`);
+      await refreshStatus();
     } catch (error: any) {
       alert(`Failed to disconnect ${serviceKey}: ${error.message}`);
     } finally {
@@ -118,7 +162,7 @@ export default function DataSourcesPanel() {
         {dataSources.map((source) => {
           const isLoading = loadingSource === source.id;
           const result = results[source.id];
-          const isConnected = connectedServices[source.serviceKey];
+          const connected = isConnected(source);
 
           return (
             <div
@@ -132,7 +176,7 @@ export default function DataSourcesPanel() {
                 <div className="flex-1">
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="text-lg font-semibold text-white">{source.name}</h3>
-                    {isConnected && (
+                    {connected && (
                       <span className="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3" />
                         Connected
@@ -145,24 +189,13 @@ export default function DataSourcesPanel() {
                     <div className="mb-3 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
                       <div className="flex items-center gap-2 text-green-400 text-sm">
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>
-                          {result.items_ingested} items imported
-                        </span>
+                        <span>{result.items_ingested} items imported</span>
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-2">
-                    {!isConnected ? (
-                      <button
-                        onClick={() => handleConnect(source.serviceKey)}
-                        disabled={loadingAuth}
-                        className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center justify-center gap-2"
-                      >
-                        <LinkIcon className="w-4 h-4" />
-                        Connect {source.name}
-                      </button>
-                    ) : (
+                    {connected ? (
                       <>
                         <button
                           onClick={() => handleIngest(source)}
@@ -178,15 +211,31 @@ export default function DataSourcesPanel() {
                             <>Import Data</>
                           )}
                         </button>
-                        <button
-                          onClick={() => handleDisconnect(source.serviceKey)}
-                          disabled={loadingAuth}
-                          className="w-full px-4 py-2 bg-red-600/20 hover:bg-red-600/30 disabled:bg-gray-600 disabled:cursor-not-allowed text-red-400 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
-                        >
-                          <Unlink className="w-3 h-3" />
-                          Disconnect
-                        </button>
+                        {source.provider === "legacy" && (
+                          <button
+                            onClick={() => handleDisconnect(source.serviceKey)}
+                            disabled={loadingAuth}
+                            className="w-full px-4 py-2 bg-red-600/20 hover:bg-red-600/30 disabled:bg-gray-600 disabled:cursor-not-allowed text-red-400 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
+                          >
+                            <Unlink className="w-3 h-3" />
+                            Disconnect
+                          </button>
+                        )}
                       </>
+                    ) : source.provider === "google" ? (
+                      <p className="text-sm text-yellow-400/80">
+                        Google access not granted. Sign out and sign back in with
+                        Google to authorize Gmail, Calendar, and Drive.
+                      </p>
+                    ) : (
+                      <button
+                        onClick={() => handleConnect(source.serviceKey)}
+                        disabled={loadingAuth}
+                        className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center justify-center gap-2"
+                      >
+                        <LinkIcon className="w-4 h-4" />
+                        Connect {source.name}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -198,9 +247,10 @@ export default function DataSourcesPanel() {
 
       <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
         <p className="text-sm text-blue-400">
-          <strong>How it works:</strong> Click "Connect" to authorize Life Predictor to access your data.
-          You'll be redirected to the service's login page, then back here. Your credentials are never stored
-          - we only receive temporary access tokens. See OAUTH_SETUP.md for backend configuration.
+          <strong>How it works:</strong> Gmail, Calendar, and Drive are authorized
+          by your Google sign-in — just click <em>Import Data</em>. Slack and Notion
+          use a separate connect step. Imported data is stored privately in your own
+          workspace and only used to inform your predictions.
         </p>
       </div>
     </div>

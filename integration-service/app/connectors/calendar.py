@@ -14,8 +14,15 @@ logger = logging.getLogger(__name__)
 class CalendarConnector:
     """Connector for Google Calendar API"""
 
-    def __init__(self):
-        """Initialize Calendar connector"""
+    def __init__(self, credentials=None):
+        """Initialize Calendar connector.
+
+        Args:
+            credentials: a google.oauth2.credentials.Credentials for the
+                current user (multi-tenant path). When provided, the connector
+                uses it directly and skips all file/CLI fallbacks.
+        """
+        self.credentials = credentials
         self.credentials_file = os.getenv(
             "GOOGLE_CALENDAR_CREDENTIALS_FILE",
             "./credentials/calendar_credentials.json"
@@ -36,6 +43,12 @@ class CalendarConnector:
             import json
             import pickle
             from pathlib import Path
+
+            # Multi-tenant path: per-user credentials supplied by the caller.
+            if self.credentials is not None:
+                self.service = build('calendar', 'v3', credentials=self.credentials)
+                logger.info("Google Calendar authenticated with per-user credentials")
+                return
 
             SCOPES = ['https://www.googleapis.com/auth/calendar.readonly']
 
