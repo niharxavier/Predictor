@@ -8,9 +8,6 @@ import {
   Calendar,
   HardDrive,
   Loader2,
-  CheckCircle2,
-  Link as LinkIcon,
-  Unlink,
 } from "lucide-react";
 import {
   ingestEmails,
@@ -20,16 +17,17 @@ import {
   ingestDrive,
   getIngestStatus,
 } from "@/lib/api";
+import NeonCard from "@/components/ui/NeonCard";
+import NeonButton from "@/components/ui/NeonButton";
+import StatusDot from "@/components/ui/StatusDot";
 
 interface DataSource {
   id: string;
   name: string;
   icon: React.ReactNode;
   description: string;
-  // "google" sources are authorized by the Supabase Google sign-in itself;
-  // "legacy" sources still use the per-service /api/auth OAuth flow.
   provider: "google" | "legacy";
-  serviceKey: string; // legacy OAuth service key (slack, notion)
+  serviceKey: string;
   ingestFn: () => Promise<any>;
 }
 
@@ -47,7 +45,7 @@ const dataSources: DataSource[] = [
     id: "calendar",
     name: "Google Calendar",
     icon: <Calendar className="w-6 h-6" />,
-    description: "Import calendar events (30 days back, 30 days forward)",
+    description: "Import events (30 days back, 30 forward)",
     provider: "google",
     serviceKey: "google",
     ingestFn: () => ingestCalendar({ days_back: 30, days_forward: 30 }),
@@ -89,18 +87,16 @@ export default function DataSourcesPanel() {
   const [loadingAuth, setLoadingAuth] = useState(false);
 
   useEffect(() => {
-    refreshStatus();
+    void refreshStatus();
   }, []);
 
   const refreshStatus = async () => {
-    // Google connection comes from the authed per-user ingest status.
     try {
       const status = await getIngestStatus();
       setGoogleConnected(status.google_connected);
     } catch (error) {
       console.error("Failed to check ingest status:", error);
     }
-    // Slack/Notion still use the legacy single-user auth status.
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       const response = await fetch(`${apiUrl}/api/auth/status?user_id=default`);
@@ -112,9 +108,7 @@ export default function DataSourcesPanel() {
   };
 
   const isConnected = (source: DataSource) =>
-    source.provider === "google"
-      ? googleConnected
-      : !!legacyConnected[source.serviceKey];
+    source.provider === "google" ? googleConnected : !!legacyConnected[source.serviceKey];
 
   const handleConnect = (serviceKey: string) => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -125,9 +119,7 @@ export default function DataSourcesPanel() {
     setLoadingAuth(true);
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      await fetch(`${apiUrl}/api/auth/disconnect/${serviceKey}?user_id=default`, {
-        method: "POST",
-      });
+      await fetch(`${apiUrl}/api/auth/disconnect/${serviceKey}?user_id=default`, { method: "POST" });
       await refreshStatus();
     } catch (error: any) {
       alert(`Failed to disconnect ${serviceKey}: ${error.message}`);
@@ -151,10 +143,12 @@ export default function DataSourcesPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold text-white mb-2">Data Sources</h2>
-        <p className="text-gray-400">
-          Import data from your connected accounts to enhance predictions
+      <div>
+        <h1 className="font-['Space_Grotesk'] text-2xl font-black tracking-tight" style={{ color: "#c1fffe" }}>
+          NEURAL BRIDGE
+        </h1>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "#76747b" }}>
+          Connect data sources to inform predictions
         </p>
       </div>
 
@@ -165,94 +159,70 @@ export default function DataSourcesPanel() {
           const connected = isConnected(source);
 
           return (
-            <div
-              key={source.id}
-              className="p-6 bg-white/5 border border-white/10 rounded-lg hover:border-purple-500/50 transition-colors"
-            >
+            <NeonCard key={source.id} variant={connected ? "primary" : "default"}>
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                <div
+                  className="w-11 h-11 flex items-center justify-center flex-shrink-0"
+                  style={{
+                    backgroundColor: connected ? "rgba(193,255,254,0.1)" : "#25252d",
+                    border: connected ? "1px solid rgba(193,255,254,0.4)" : "1px solid rgba(72,71,77,0.4)",
+                    color: connected ? "#c1fffe" : "#76747b",
+                  }}
+                >
                   {source.icon}
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-lg font-semibold text-white">{source.name}</h3>
-                    {connected && (
-                      <span className="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Connected
-                      </span>
-                    )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between mb-1 gap-2">
+                    <h3 className="text-base font-semibold" style={{ color: "#f9f5fd" }}>{source.name}</h3>
+                    {connected && <StatusDot status="active" label="LINKED" />}
                   </div>
-                  <p className="text-sm text-gray-400 mb-3">{source.description}</p>
+                  <p className="text-sm mb-3" style={{ color: "#76747b" }}>{source.description}</p>
 
                   {result && (
-                    <div className="mb-3 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
-                      <div className="flex items-center gap-2 text-green-400 text-sm">
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{result.items_ingested} items imported</span>
-                      </div>
-                    </div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] mb-3" style={{ color: "#b0ff96" }}>
+                      ✓ {result.items_ingested} items imported
+                    </p>
                   )}
 
                   <div className="space-y-2">
                     {connected ? (
-                      <>
-                        <button
-                          onClick={() => handleIngest(source)}
-                          disabled={isLoading}
-                          className="w-full px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center justify-center gap-2"
-                        >
-                          {isLoading ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              Importing...
-                            </>
-                          ) : (
-                            <>Import Data</>
-                          )}
-                        </button>
+                      <div className="flex flex-wrap gap-2">
+                        <NeonButton variant="primary" size="sm" onClick={() => handleIngest(source)} disabled={isLoading}>
+                          <span className="flex items-center gap-2">
+                            {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            {isLoading ? "Importing…" : "Import Data"}
+                          </span>
+                        </NeonButton>
                         {source.provider === "legacy" && (
-                          <button
-                            onClick={() => handleDisconnect(source.serviceKey)}
-                            disabled={loadingAuth}
-                            className="w-full px-4 py-2 bg-red-600/20 hover:bg-red-600/30 disabled:bg-gray-600 disabled:cursor-not-allowed text-red-400 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
-                          >
-                            <Unlink className="w-3 h-3" />
+                          <NeonButton variant="danger" size="sm" onClick={() => handleDisconnect(source.serviceKey)} disabled={loadingAuth}>
                             Disconnect
-                          </button>
+                          </NeonButton>
                         )}
-                      </>
+                      </div>
                     ) : source.provider === "google" ? (
-                      <p className="text-sm text-yellow-400/80">
-                        Google access not granted. Sign out and sign back in with
-                        Google to authorize Gmail, Calendar, and Drive.
+                      <p className="text-xs" style={{ color: "#ffd166" }}>
+                        Google access not granted — sign out and back in with Google to authorize.
                       </p>
                     ) : (
-                      <button
-                        onClick={() => handleConnect(source.serviceKey)}
-                        disabled={loadingAuth}
-                        className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center justify-center gap-2"
-                      >
-                        <LinkIcon className="w-4 h-4" />
+                      <NeonButton variant="secondary" size="sm" onClick={() => handleConnect(source.serviceKey)} disabled={loadingAuth}>
                         Connect {source.name}
-                      </button>
+                      </NeonButton>
                     )}
                   </div>
                 </div>
               </div>
-            </div>
+            </NeonCard>
           );
         })}
       </div>
 
-      <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-        <p className="text-sm text-blue-400">
-          <strong>How it works:</strong> Gmail, Calendar, and Drive are authorized
-          by your Google sign-in — just click <em>Import Data</em>. Slack and Notion
-          use a separate connect step. Imported data is stored privately in your own
-          workspace and only used to inform your predictions.
+      <NeonCard variant="default">
+        <p className="text-sm" style={{ color: "#76747b" }}>
+          <span style={{ color: "#c1fffe" }} className="font-mono text-[10px] uppercase tracking-[0.15em]">How it works </span>
+          — Gmail, Calendar, and Drive are authorized by your Google sign-in; just click Import. Slack and Notion use a
+          separate connect step. Imported data is stored privately in your own workspace and only used to inform your predictions.
         </p>
-      </div>
+      </NeonCard>
     </div>
   );
 }

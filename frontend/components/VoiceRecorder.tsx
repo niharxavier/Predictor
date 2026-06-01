@@ -3,6 +3,8 @@
 import { useState, useRef } from "react";
 import { Mic, Square, Upload, Loader2 } from "lucide-react";
 import { uploadVoice } from "@/lib/api";
+import NeonCard from "@/components/ui/NeonCard";
+import NeonButton from "@/components/ui/NeonButton";
 
 export default function VoiceRecorder() {
   const [isRecording, setIsRecording] = useState(false);
@@ -55,7 +57,6 @@ export default function VoiceRecorder() {
     try {
       const result = await uploadVoice(audioBlob);
       setTranscript(result.text);
-      alert("Voice uploaded and transcribed successfully!");
     } catch (error) {
       console.error("Upload failed:", error);
       alert("Failed to upload voice recording.");
@@ -65,85 +66,73 @@ export default function VoiceRecorder() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center gap-8 py-12">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold text-white mb-2">Voice Input</h2>
-        <p className="text-gray-400">
-          Speak your thoughts and scenarios - they&apos;ll be transcribed and stored
-        </p>
-      </div>
+    <NeonCard variant="tertiary" title="Voice Input">
+      <p className="font-mono text-[10px] uppercase tracking-[0.18em] mb-6" style={{ color: "#76747b" }}>
+        Speak a scenario — it&apos;s transcribed and stored as context
+      </p>
 
-      {/* Recording Interface */}
-      <div className="flex flex-col items-center gap-6">
+      <div className="flex flex-col items-center gap-6 py-4">
         {!isRecording && !audioBlob && (
           <button
             onClick={startRecording}
-            className="w-32 h-32 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center hover:scale-105 transition-transform shadow-lg shadow-purple-500/50"
+            className="w-28 h-28 flex items-center justify-center transition-transform hover:scale-105"
+            style={{
+              backgroundColor: "rgba(0,230,230,0.12)",
+              border: "1px solid rgba(193,255,254,0.5)",
+              boxShadow: "0 0 24px rgba(193,255,254,0.25)",
+            }}
           >
-            <Mic className="w-16 h-16 text-white" />
+            <Mic className="w-14 h-14" style={{ color: "#c1fffe" }} />
           </button>
         )}
 
         {isRecording && (
           <div className="flex flex-col items-center gap-4">
-            <div className="w-32 h-32 rounded-full bg-red-500 flex items-center justify-center animate-pulse">
-              <Square className="w-12 h-12 text-white" />
-            </div>
-            <button
-              onClick={stopRecording}
-              className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+            <div
+              className="w-28 h-28 flex items-center justify-center animate-pulse"
+              style={{ backgroundColor: "rgba(255,113,108,0.15)", border: "1px solid #ff716c" }}
             >
-              Stop Recording
-            </button>
-            <p className="text-gray-400 animate-pulse">Recording...</p>
+              <Square className="w-12 h-12" style={{ color: "#ff716c" }} />
+            </div>
+            <NeonButton variant="danger" onClick={stopRecording}>Stop Recording</NeonButton>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] animate-pulse" style={{ color: "#ff716c" }}>
+              ● Recording
+            </p>
           </div>
         )}
 
         {audioBlob && !isRecording && (
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-32 h-32 rounded-full bg-green-500 flex items-center justify-center">
-              <Mic className="w-16 h-16 text-white" />
-            </div>
+          <div className="flex flex-col items-center gap-4 w-full">
             <audio controls src={URL.createObjectURL(audioBlob)} className="w-full max-w-md" />
             <div className="flex gap-3">
-              <button
-                onClick={handleUpload}
-                disabled={isUploading}
-                className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors disabled:opacity-50"
-              >
-                {isUploading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Uploading...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-5 h-5" />
-                    Upload & Transcribe
-                  </>
-                )}
-              </button>
-              <button
+              <NeonButton variant="primary" onClick={handleUpload} disabled={isUploading}>
+                <span className="flex items-center gap-2">
+                  {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {isUploading ? "Uploading…" : "Upload & Transcribe"}
+                </span>
+              </NeonButton>
+              <NeonButton
+                variant="secondary"
                 onClick={() => {
                   setAudioBlob(null);
                   setTranscript("");
                 }}
-                className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
               >
                 Discard
-              </button>
+              </NeonButton>
             </div>
           </div>
         )}
       </div>
 
-      {/* Transcript Display */}
       {transcript && (
-        <div className="w-full max-w-2xl p-6 bg-white/5 rounded-lg border border-white/10">
-          <h3 className="text-lg font-semibold text-white mb-3">Transcript</h3>
-          <p className="text-gray-300 leading-relaxed">{transcript}</p>
+        <div className="mt-2 p-4" style={{ backgroundColor: "#25252d", borderLeft: "2px solid rgba(176,255,150,0.4)" }}>
+          <h4 className="font-mono text-[10px] uppercase tracking-[0.18em] mb-2" style={{ color: "#b0ff96" }}>
+            Transcript
+          </h4>
+          <p className="leading-relaxed text-sm" style={{ color: "#f9f5fd" }}>{transcript}</p>
         </div>
       )}
-    </div>
+    </NeonCard>
   );
 }

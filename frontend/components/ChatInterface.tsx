@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Loader2, Sparkles } from "lucide-react";
 import { createPrediction, getPredictionStatus, getPredictionResults } from "@/lib/api";
+import NeonCard from "@/components/ui/NeonCard";
+import NeonButton from "@/components/ui/NeonButton";
 
 interface Message {
   role: "user" | "assistant";
@@ -193,35 +195,43 @@ export default function ChatInterface() {
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto space-y-4 mb-4 min-h-[400px] max-h-[500px]">
+    <NeonCard variant="primary" title="Oracle" className="flex flex-col">
+      <p className="font-mono text-[10px] uppercase tracking-[0.18em] mb-4" style={{ color: "#76747b" }}>
+        Ask a &quot;what if&quot; — agents simulate the outcome
+      </p>
+
+      <div className="flex-1 overflow-y-auto space-y-4 mb-4 min-h-[360px] max-h-[480px] pr-1">
         {messages.map((message, index) => (
           <div
             key={index}
             className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`max-w-[80%] p-4 rounded-lg ${
+              className="max-w-[80%] p-4"
+              style={
                 message.role === "user"
-                  ? "bg-purple-600 text-white"
-                  : "bg-white/10 text-gray-100 border border-white/10"
-              }`}
+                  ? { backgroundColor: "rgba(0,230,230,0.12)", border: "1px solid rgba(193,255,254,0.4)", color: "#f9f5fd" }
+                  : { backgroundColor: "#25252d", borderLeft: "2px solid rgba(193,255,254,0.4)", color: "#f9f5fd" }
+              }
             >
               {message.role === "assistant" && (
-                <div className="flex items-center gap-2 mb-2 text-purple-400">
+                <div className="flex items-center gap-2 mb-2" style={{ color: "#c1fffe" }}>
                   <Sparkles className="w-4 h-4" />
-                  <span className="text-xs font-semibold">AI Assistant</span>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] font-bold">Oracle</span>
                 </div>
               )}
-              <p className="whitespace-pre-wrap">{message.content}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
             </div>
           </div>
         ))}
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-white/10 text-gray-100 border border-white/10 p-4 rounded-lg flex items-center gap-3">
-              <Loader2 className="w-5 h-5 animate-spin text-purple-400" />
-              <span>Running simulation...</span>
+            <div
+              className="p-4 flex items-center gap-3"
+              style={{ backgroundColor: "#25252d", borderLeft: "2px solid rgba(193,255,254,0.4)", color: "#c1fffe" }}
+            >
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="font-mono text-xs uppercase tracking-[0.15em]">Running simulation…</span>
             </div>
           </div>
         )}
@@ -232,19 +242,18 @@ export default function ChatInterface() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="What if I..."
+          placeholder="What if I…"
           disabled={isLoading}
-          className="flex-1 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+          className="flex-1 px-4 py-3 text-sm focus:outline-none disabled:opacity-50"
+          style={{ backgroundColor: "#25252d", border: "1px solid rgba(72,71,77,0.4)", color: "#f9f5fd" }}
         />
-        <button
-          type="submit"
-          disabled={isLoading || !input.trim()}
-          className="px-6 py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center gap-2"
-        >
-          <Send className="w-5 h-5" />
-          Ask
-        </button>
+        <NeonButton variant="primary" disabled={isLoading || !input.trim()}>
+          <span className="flex items-center gap-2">
+            <Send className="w-4 h-4" />
+            Ask
+          </span>
+        </NeonButton>
       </form>
-    </div>
+    </NeonCard>
   );
 }
