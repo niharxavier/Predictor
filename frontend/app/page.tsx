@@ -107,15 +107,6 @@ export default function Home() {
           {activeTab === "simulations" && <SimulationsList />}
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-purple-500/20 bg-black/20 backdrop-blur-sm mt-12">
-        <div className="container mx-auto px-4 py-6">
-          <p className="text-center text-gray-400 text-sm">
-            Powered by OpenViking + MiroFish + Anthropic Claude
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }
