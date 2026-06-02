@@ -195,7 +195,7 @@ export default function ChatInterface() {
   };
 
   return (
-    <NeonCard variant="primary" title="Oracle" className="flex flex-col">
+    <NeonCard variant="primary" title="Simulator" className="flex flex-col">
       <p className="font-mono text-[10px] uppercase tracking-[0.18em] mb-4" style={{ color: "#76747b" }}>
         Ask a &quot;what if&quot; — agents simulate the outcome
       </p>
@@ -217,7 +217,7 @@ export default function ChatInterface() {
               {message.role === "assistant" && (
                 <div className="flex items-center gap-2 mb-2" style={{ color: "#c1fffe" }}>
                   <Sparkles className="w-4 h-4" />
-                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] font-bold">Oracle</span>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] font-bold">Simulator</span>
                 </div>
               )}
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>

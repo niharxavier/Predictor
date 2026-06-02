@@ -53,7 +53,7 @@ export default function SimulationsList() {
             className="font-['Space_Grotesk'] text-2xl font-black tracking-tight"
             style={{ color: "#c1fffe" }}
           >
-            CHRONOS FEED
+            SIMULATIONS
           </h1>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "#76747b" }}>
             Prediction run history
@@ -84,7 +84,7 @@ export default function SimulationsList() {
             <Activity className="w-14 h-14 mx-auto mb-4" style={{ color: "#48474d" }} />
             <p className="text-base mb-1" style={{ color: "#f9f5fd" }}>No simulations yet</p>
             <p className="text-sm" style={{ color: "#76747b" }}>
-              Ask a question in the Oracle to create your first run.
+              Ask a question in the Simulator to create your first run.
             </p>
           </div>
         </NeonCard>

@@ -20,12 +20,12 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard",      href: "/dashboard",  icon: LayoutDashboard },
-  { label: "Oracle",         href: "/oracle",     icon: Eye },
-  { label: "Chronos Feed",   href: "/feed",       icon: Clock },
-  { label: "Causality Tree", href: "/causality",  icon: GitBranch },
-  { label: "Neural Bridge",  href: "/bridge",     icon: Zap },
-  { label: "Agents",         href: "/agents",     icon: Cpu },
+  { label: "Dashboard",       href: "/dashboard",       icon: LayoutDashboard },
+  { label: "Simulator",       href: "/simulator",       icon: Eye },
+  { label: "Simulations",     href: "/simulations",     icon: Clock },
+  { label: "Causality Tree",  href: "/causality",       icon: GitBranch },
+  { label: "Data Connectors", href: "/data-connectors", icon: Zap },
+  { label: "Agents",          href: "/agents",          icon: Cpu },
 ];
 
 export default function Sidebar() {

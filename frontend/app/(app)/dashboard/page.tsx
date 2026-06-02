@@ -53,14 +53,14 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Quick start */}
-        <NeonCard variant="primary" title="Oracle">
+        <NeonCard variant="primary" title="Simulator">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-2" style={{ color: "#c1fffe" }}>
               <Eye className="w-5 h-5" />
               <span className="text-sm" style={{ color: "#76747b" }}>Ask a &quot;what if&quot; and run a prediction.</span>
             </div>
-            <Link href="/oracle">
-              <NeonButton variant="primary" size="sm">Open Oracle</NeonButton>
+            <Link href="/simulator">
+              <NeonButton variant="primary" size="sm">Open Simulator</NeonButton>
             </Link>
           </div>
         </NeonCard>
@@ -85,7 +85,7 @@ export default function DashboardPage() {
               ))
             )}
           </div>
-          <Link href="/bridge" className="inline-block mt-4">
+          <Link href="/data-connectors" className="inline-block mt-4">
             <NeonButton variant="tertiary" size="sm">Manage</NeonButton>
           </Link>
         </NeonCard>
@@ -113,8 +113,8 @@ export default function DashboardPage() {
               })}
             </div>
           )}
-          <Link href="/feed" className="inline-block mt-4">
-            <NeonButton variant="secondary" size="sm">View Feed</NeonButton>
+          <Link href="/simulations" className="inline-block mt-4">
+            <NeonButton variant="secondary" size="sm">View Simulations</NeonButton>
           </Link>
         </NeonCard>
       </div>

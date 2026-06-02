@@ -2,6 +2,6 @@
 
 import SimulationsList from "@/components/SimulationsList";
 
-export default function FeedPage() {
+export default function SimulationsPage() {
   return <SimulationsList />;
 }

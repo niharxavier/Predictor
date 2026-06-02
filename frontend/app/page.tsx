@@ -2,9 +2,9 @@
 
 /**
  * Root route. The real app lives under the (app) route group (/dashboard,
- * /oracle, …). We land here after the Supabase OAuth redirect, so we wait for
- * auth to settle (which lets supabase-js process the callback) and then send
- * the user into the Nexus shell at /dashboard.
+ * /simulator, …). We land here after the Supabase OAuth redirect, so we wait
+ * for auth to settle (which lets supabase-js process the callback) and then
+ * send the user into the app shell at /dashboard.
  */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";

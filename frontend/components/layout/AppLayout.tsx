@@ -52,7 +52,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
               textShadow: "0 0 12px rgba(193,255,254,0.5)",
             }}
           >
-            THE NEXUS
+            PREDICTOR
           </span>
           {/* Subtle system readout */}
           <span

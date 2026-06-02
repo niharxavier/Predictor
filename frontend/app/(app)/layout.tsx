@@ -1,21 +1,21 @@
 "use client";
 
 /**
- * Layout for all authenticated "Nexus" pages. Centralizes the auth gate that
+ * Layout for all authenticated app pages. Centralizes the auth gate that
  * used to live inline in app/page.tsx:
  *   loading  -> full-screen spinner
  *   no session -> LoginScreen
- *   signed in  -> the Nexus shell (header + sidebar) around the page.
+ *   signed in  -> the Predictor shell (header + sidebar) around the page.
  *
  * The (app) route group does not change URLs, so the Sidebar's /dashboard,
- * /oracle, … links resolve to these pages.
+ * /simulator, … links resolve to these pages.
  */
 import { Loader2 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import LoginScreen from "@/components/LoginScreen";
 import { useAuth } from "@/lib/auth";
 
-export default function NexusLayout({ children }: { children: React.ReactNode }) {
+export default function AppGroupLayout({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
 
   if (loading) {

@@ -205,10 +205,10 @@ cd integration-service && pip install -r requirements.txt && uvicorn app.main:ap
 ## Current status & limitations
 
 - **Prediction pipeline:** working end-to-end and validated (ontology → graph → simulation → report).
-- **Data-source ingestion:** the Gmail/Calendar/Drive/Slack/Notion connectors exist, but the per-user OAuth-token plumbing is still being migrated off the original single-user/file-based design. Treat ingestion as not-yet-production-ready in a multi-tenant setting.
-- **Progress reporting:** the Reddit simulation runner doesn't update its `run_state.json`, so `/api/predict/{id}/status` can appear stuck at 0% even while the run is progressing normally; the report still generates correctly.
-- **Report language:** MiroFish's report/persona prompts are currently Chinese, so reports are produced in Chinese even for English queries. Localizing these prompts is a known follow-up.
-- **Alternate UI:** an unwired "Nexus" sidebar/dashboard (`components/layout`, `components/ui`) lives in the repo but is not part of the active app; the live UI is `app/page.tsx`.
+- **UI:** the live frontend is a multi-page app under `app/(app)/` — Dashboard, Simulator, Simulations, Causality Tree, Data Connectors, and Agents — wrapped in a shared shell with an auth gate.
+- **Per-user Google ingestion:** Gmail / Calendar / Drive are authorized by the Supabase Google sign-in and ingested per user (tokens stored in `oauth_tokens`, refreshed server-side). Slack and Notion remain on the older single-user connect flow.
+- **Report language:** reports, agent personas, and the chat-with-report follow the query's language (English by default; Chinese for a CJK query; `REPORT_LANGUAGE` overrides).
+- **Causality Tree (v1):** renders entities + relationships as a structured list; an interactive graph canvas is a planned follow-up.
 
 ## Acknowledgments
 

@@ -145,7 +145,7 @@ export default function DataSourcesPanel() {
     <div className="space-y-6">
       <div>
         <h1 className="font-['Space_Grotesk'] text-2xl font-black tracking-tight" style={{ color: "#c1fffe" }}>
-          NEURAL BRIDGE
+          DATA CONNECTORS
         </h1>
         <p className="font-mono text-[10px] uppercase tracking-[0.18em]" style={{ color: "#76747b" }}>
           Connect data sources to inform predictions

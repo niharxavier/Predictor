@@ -2,6 +2,6 @@
 
 import DataSourcesPanel from "@/components/DataSourcesPanel";
 
-export default function BridgePage() {
+export default function DataConnectorsPage() {
   return <DataSourcesPanel />;
 }
