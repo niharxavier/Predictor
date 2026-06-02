@@ -38,7 +38,12 @@ services:
     ports:
       - "5001:5001"
     volumes:
-      - ./MiroFish/backend/uploads:/app/uploads
+      # MiroFish writes sim data under /app/backend (uploads = profiles/config/
+      # reports, data = knowledge graph). Mount those exact paths so runs
+      # survive container rebuilds (otherwise Agents/Causality/report re-fetch
+      # 404 for prior sims).
+      - ./MiroFish/backend/uploads:/app/backend/uploads
+      - ./MiroFish/backend/data:/app/backend/data
     environment:
       - LLM_API_KEY=${LLM_API_KEY}
       - LLM_BASE_URL=${LLM_BASE_URL}
