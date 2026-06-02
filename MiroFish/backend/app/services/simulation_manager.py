@@ -300,6 +300,16 @@ class SimulationManager:
                 self._save_simulation_state(state)
                 return state
             
+            # Cap the number of agents so simulations stay fast and focused.
+            # A rich personal graph can yield ~187 entities, which made runs take
+            # hours (every report "interview" hits every agent). Bound to top-N.
+            MAX_AGENTS = int(os.getenv("MAX_SIMULATION_AGENTS", "25"))
+            if len(filtered.entities) > MAX_AGENTS:
+                logger.info(
+                    f"Capping simulation agents: {len(filtered.entities)} -> {MAX_AGENTS}"
+                )
+                filtered.entities = filtered.entities[:MAX_AGENTS]
+
             # ========== 阶段2: 生成Agent Profile ==========
             total_entities = len(filtered.entities)
             

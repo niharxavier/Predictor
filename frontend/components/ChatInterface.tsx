@@ -163,7 +163,7 @@ export default function ChatInterface() {
       // Create prediction
       const prediction = await createPrediction({
         query: userMessage,
-        context_filters: ["emails", "slack", "calendar", "notion", "voice"],
+        context_filters: ["emails", "calendar", "drive", "slack", "notion", "voice"],
         simulation_rounds: 50,
         platform: "reddit",
         use_relevant_context_only: true,

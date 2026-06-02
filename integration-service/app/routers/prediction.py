@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 from typing import Optional, List
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from app.security import AuthedUser, require_user
@@ -26,6 +26,10 @@ router = APIRouter()
 # DB status values are pending|running|complete|failed. The frontend polls for
 # "completed", so translate on the way out.
 _STATUS_OUT = {"complete": "completed"}
+
+# Hold references to detached pipeline tasks so they aren't garbage-collected
+# mid-run (asyncio only keeps weak refs to tasks).
+_BG_TASKS: set = set()
 
 
 def _out_status(db_status: str) -> str:
@@ -55,22 +59,37 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
     users.
     """
     data_root = Path("./data/openviking") / ov_user_id
-    context_types = filters or ["emails", "calendar", "slack", "notion", "voice"]
-    sections = []
+    context_types = filters or ["emails", "calendar", "drive", "slack", "notion", "voice"]
 
+    # Keep the context bounded so the MiroFish graph build stays fast. Dumping
+    # every ingested doc (hundreds of KB) produced ~900 extraction chunks and a
+    # 30-40 min build. NOTE: files are taken first-N here (not relevance-ranked)
+    # in local-fallback mode — semantic retrieval is a follow-up.
+    MAX_PER_FILE = 2000
+    MAX_TOTAL = 50000
+    MAX_FILES_PER_TYPE = 15
+
+    sections = []
+    total = 0
     for ctx_type in context_types:
+        if total >= MAX_TOTAL:
+            break
         folder = data_root / ctx_type
         if not folder.exists():
             continue
-        files = sorted(folder.rglob("*.md"))[:20]  # cap per type
+        files = sorted(folder.rglob("*.md"))[:MAX_FILES_PER_TYPE]
         if not files:
             continue
         section_lines = [f"\n=== {ctx_type.upper()} ==="]
         for f in files:
+            if total >= MAX_TOTAL:
+                break
             try:
-                section_lines.append(f.read_text(encoding="utf-8"))
+                text = f.read_text(encoding="utf-8")[:MAX_PER_FILE]
             except Exception:
-                pass
+                continue
+            section_lines.append(text)
+            total += len(text)
         sections.append("\n".join(section_lines))
 
     if not sections:
@@ -177,7 +196,6 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
 @router.post("", response_model=PredictionResponse)
 async def create_prediction(
     request_data: PredictionRequest,
-    background_tasks: BackgroundTasks,
     user: AuthedUser = Depends(require_user),
 ):
     """Create a new life prediction for the authenticated user."""
@@ -193,9 +211,15 @@ async def create_prediction(
     if not simulation_id:
         raise HTTPException(status_code=500, detail="Failed to create simulation record")
 
-    background_tasks.add_task(
-        _run_pipeline, simulation_id, user.id, ov_row["ov_user_id"], request_data
+    # Detach the pipeline so the HTTP response returns (and the connection
+    # closes) immediately. A Starlette BackgroundTask holds the request open for
+    # the whole multi-minute pipeline, which makes the frontend's /backend proxy
+    # time out with a 500 even though the run is proceeding fine.
+    task = asyncio.create_task(
+        _run_pipeline(simulation_id, user.id, ov_row["ov_user_id"], request_data)
     )
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
 
     return PredictionResponse(
         simulation_id=simulation_id,
