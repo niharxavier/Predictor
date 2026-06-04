@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
+from openai import OpenAI
+
 from ..config import Config
 from ..utils.logger import get_logger
-from .zep_entity_reader import ZepEntityReader, FilteredEntities
+from .zep_entity_reader import ZepEntityReader, FilteredEntities, EntityNode
 from .oasis_profile_generator import OasisProfileGenerator, OasisAgentProfile
 from .simulation_config_generator import SimulationConfigGenerator, SimulationParameters
 
@@ -225,7 +227,87 @@ class SimulationManager:
         logger.info(f"创建模拟: {simulation_id}, project={project_id}, graph={graph_id}")
         
         return state
-    
+
+    def _rank_entities_by_relevance(
+        self,
+        entities: List[EntityNode],
+        simulation_requirement: str,
+        max_agents: int,
+    ) -> List[EntityNode]:
+        """Keep the entities most relevant to the decision (top `max_agents`).
+
+        Asks the LLM to rank entities by relevance to the question so that
+        incidental names (a classmate from a shared sheet, a stray email
+        contact) don't become simulated agents. Falls back to first-N on any
+        failure so a ranking hiccup never blocks a run.
+        """
+        if not entities:
+            return entities
+        if not simulation_requirement or len(entities) <= 1:
+            return entities[:max_agents]
+
+        try:
+            lines = []
+            for idx, e in enumerate(entities):
+                etype = e.get_entity_type() or "Entity"
+                summary = (e.summary or "").replace("\n", " ").strip()[:160]
+                lines.append(f"{idx}: {e.name} [{etype}] - {summary}")
+            listing = "\n".join(lines)
+
+            prompt = (
+                "Select which entities are most relevant to simulating the "
+                "user's decision below. Keep people, organizations, and factors "
+                "directly involved in or affecting the decision; drop incidental "
+                "names that have no bearing on it.\n\n"
+                f"Decision/question:\n{simulation_requirement}\n\n"
+                f"Entities:\n{listing}\n\n"
+                f'Return JSON {{"relevant": [indices]}} with AT MOST {max_agents} '
+                "integer indices, ordered most- to least-relevant. Always "
+                "include the decision-maker / user if present."
+            )
+
+            client = OpenAI(api_key=Config.LLM_API_KEY, base_url=Config.LLM_BASE_URL)
+            resp = client.chat.completions.create(
+                model=Config.LLM_MODEL_NAME,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You rank entities by relevance to a decision. Return valid JSON only.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                response_format={"type": "json_object"},
+                temperature=0,
+            )
+            data = json.loads(resp.choices[0].message.content)
+            raw = data.get("relevant", []) if isinstance(data, dict) else []
+
+            seen = set()
+            ordered: List[EntityNode] = []
+            for i in raw:
+                try:
+                    i = int(i)
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= i < len(entities) and i not in seen:
+                    seen.add(i)
+                    ordered.append(entities[i])
+                if len(ordered) >= max_agents:
+                    break
+
+            if ordered:
+                kept = ", ".join(e.name for e in ordered[:10])
+                logger.info(
+                    f"Relevance-ranked entities: {len(entities)} -> kept "
+                    f"{len(ordered)} (top: {kept})"
+                )
+                return ordered
+            logger.warning("Relevance ranking returned no valid indices; using first-N")
+        except Exception as e:
+            logger.warning(f"Relevance ranking failed ({e}); using first-N")
+
+        return entities[:max_agents]
+
     def prepare_simulation(
         self,
         simulation_id: str,
@@ -302,13 +384,19 @@ class SimulationManager:
             
             # Cap the number of agents so simulations stay fast and focused.
             # A rich personal graph can yield ~187 entities, which made runs take
-            # hours (every report "interview" hits every agent). Bound to top-N.
+            # hours (every report "interview" hits every agent). Keep the ones
+            # most RELEVANT to the decision rather than the first-N: a graph is
+            # full of incidental names (e.g. a classmate pulled from a shared
+            # spreadsheet) that have no bearing on the question, and first-N
+            # turned those randoms into simulated agents.
             MAX_AGENTS = int(os.getenv("MAX_SIMULATION_AGENTS", "25"))
             if len(filtered.entities) > MAX_AGENTS:
                 logger.info(
                     f"Capping simulation agents: {len(filtered.entities)} -> {MAX_AGENTS}"
                 )
-                filtered.entities = filtered.entities[:MAX_AGENTS]
+                filtered.entities = self._rank_entities_by_relevance(
+                    filtered.entities, simulation_requirement, MAX_AGENTS
+                )
 
             # ========== 阶段2: 生成Agent Profile ==========
             total_entities = len(filtered.entities)
