@@ -234,12 +234,14 @@ class SimulationManager:
         simulation_requirement: str,
         max_agents: int,
     ) -> List[EntityNode]:
-        """Keep the entities most relevant to the decision (top `max_agents`).
+        """Keep only the entities relevant to the decision (up to `max_agents`).
 
-        Asks the LLM to rank entities by relevance to the question so that
-        incidental names (a classmate from a shared sheet, a stray email
-        contact) don't become simulated agents. Falls back to first-N on any
-        failure so a ranking hiccup never blocks a run.
+        Asks the LLM to select the entities that genuinely bear on the question
+        so that incidental names (a classmate from a shared sheet, a stray email
+        contact) and places don't become simulated agents. `max_agents` is a
+        ceiling, not a target: the model is told to return a short high-relevance
+        set rather than padding to the cap, so the result is often fewer. Falls
+        back to first-N on any failure so a ranking hiccup never blocks a run.
         """
         if not entities:
             return entities
@@ -255,15 +257,21 @@ class SimulationManager:
             listing = "\n".join(lines)
 
             prompt = (
-                "Select which entities are most relevant to simulating the "
-                "user's decision below. Keep people, organizations, and factors "
-                "directly involved in or affecting the decision; drop incidental "
-                "names that have no bearing on it.\n\n"
+                "From the entities below, select ONLY the ones that genuinely "
+                "matter to the user's decision: the decision-maker, the specific "
+                "offers / companies / people directly involved, and factors that "
+                "materially affect the choice.\n"
+                "EXCLUDE: incidental names with no role in the decision, places "
+                "and locations (cities, regions - even if mislabeled as an "
+                "organization), and generic or background entities. It is better "
+                "to return 8 highly-relevant entities than to pad the list - do "
+                "NOT fill slots with marginal entities just to reach the cap.\n\n"
                 f"Decision/question:\n{simulation_requirement}\n\n"
                 f"Entities:\n{listing}\n\n"
-                f'Return JSON {{"relevant": [indices]}} with AT MOST {max_agents} '
-                "integer indices, ordered most- to least-relevant. Always "
-                "include the decision-maker / user if present."
+                f'Return JSON {{"relevant": [indices]}}: at most {max_agents} '
+                "integer indices, ordered most- to least-relevant, containing "
+                "ONLY entities that clear the bar above. Always include the "
+                "decision-maker / user if present."
             )
 
             client = OpenAI(api_key=Config.LLM_API_KEY, base_url=Config.LLM_BASE_URL)
@@ -272,7 +280,7 @@ class SimulationManager:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You rank entities by relevance to a decision. Return valid JSON only.",
+                        "content": "You select the entities most relevant to a decision and exclude the rest. Prefer a short, high-relevance set over a padded one. Return valid JSON only.",
                     },
                     {"role": "user", "content": prompt},
                 ],
