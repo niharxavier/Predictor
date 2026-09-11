@@ -234,14 +234,16 @@ class SimulationManager:
         simulation_requirement: str,
         max_agents: int,
     ) -> List[EntityNode]:
-        """Keep only the entities relevant to the decision (up to `max_agents`).
+        """Assemble a representative cast of decision stakeholders (up to `max_agents`).
 
-        Asks the LLM to select the entities that genuinely bear on the question
-        so that incidental names (a classmate from a shared sheet, a stray email
-        contact) and places don't become simulated agents. `max_agents` is a
-        ceiling, not a target: the model is told to return a short high-relevance
-        set rather than padding to the cap, so the result is often fewer. Falls
-        back to first-N on any failure so a ranking hiccup never blocks a run.
+        Asks the LLM to pick a MIX of the relevant people (the decision-maker,
+        recruiters/interviewers, peers in the same process) and organizations
+        (companies, teams, offers), while excluding incidental names (an event
+        speaker or a classmate from a shared sheet, a 'suggested friend', a
+        famous name from a news digest) and places. `max_agents` is a ceiling,
+        not a target: the model returns a tight cast rather than padding to the
+        cap, so the result is often fewer. Falls back to first-N on any failure
+        so a ranking hiccup never blocks a run.
         """
         if not entities:
             return entities
@@ -257,21 +259,29 @@ class SimulationManager:
             listing = "\n".join(lines)
 
             prompt = (
-                "From the entities below, select ONLY the ones that genuinely "
-                "matter to the user's decision: the decision-maker, the specific "
-                "offers / companies / people directly involved, and factors that "
-                "materially affect the choice.\n"
-                "EXCLUDE: incidental names with no role in the decision, places "
-                "and locations (cities, regions - even if mislabeled as an "
-                "organization), and generic or background entities. It is better "
-                "to return 8 highly-relevant entities than to pad the list - do "
-                "NOT fill slots with marginal entities just to reach the cap.\n\n"
+                "From the entities below, assemble a focused cast of agents "
+                "that represents the real stakeholders in the user's decision. "
+                "Include a MIX of people and organizations:\n"
+                "  PEOPLE to include (when present): the decision-maker (the "
+                "user themself); recruiters, interviewers, and hiring contacts; "
+                "and peers who are in the same process or facing the same "
+                "choice.\n"
+                "  ORGANIZATIONS to include: the companies, teams, and specific "
+                "offers involved in the decision.\n"
+                "EXCLUDE: people whose only link is an unrelated event (e.g. an "
+                "event speaker or a name from a shared sign-up sheet), "
+                "'suggested friends', generically famous people from news "
+                "digests, mentors unrelated to this choice, places and "
+                "locations (even if mislabeled as an organization), and generic "
+                "background entities.\n"
+                "Return a tight, representative cast: keep the relevant humans "
+                "(do NOT collapse to companies-only), but do not pad with "
+                "marginal entities.\n\n"
                 f"Decision/question:\n{simulation_requirement}\n\n"
                 f"Entities:\n{listing}\n\n"
                 f'Return JSON {{"relevant": [indices]}}: at most {max_agents} '
-                "integer indices, ordered most- to least-relevant, containing "
-                "ONLY entities that clear the bar above. Always include the "
-                "decision-maker / user if present."
+                "integer indices, ordered most- to least-relevant. ALWAYS "
+                "include the decision-maker / the user if present."
             )
 
             client = OpenAI(api_key=Config.LLM_API_KEY, base_url=Config.LLM_BASE_URL)
@@ -280,7 +290,7 @@ class SimulationManager:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You select the entities most relevant to a decision and exclude the rest. Prefer a short, high-relevance set over a padded one. Return valid JSON only.",
+                        "content": "You assemble a focused, representative cast of decision stakeholders -- the decision-maker, the key people involved (recruiters, interviewers, peers), and the organizations/offers -- while excluding incidental people, places, and background entities. Return valid JSON only.",
                     },
                     {"role": "user", "content": prompt},
                 ],
