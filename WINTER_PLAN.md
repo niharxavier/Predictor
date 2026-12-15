@@ -11,7 +11,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 ## Week 1 | Find the right evidence
 
 - [x] Dec 14 — Reproduce a missed offer at position 16 and build a lexical ranking baseline.
-- [ ] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
+- [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
 - [ ] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
 - [ ] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
 - [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
@@ -56,3 +56,5 @@ Check a box only after its test passes. Append dated results, limitations and th
 ## Build log
 
 **Dec 14** — Five unit tests passed with Python 3.13. From `integration-service` run `python -m unittest discover -s tests -v`. The legacy selection rule missed the sixteenth email. Distinct keyword matching ranked it first. This single fixture verifies the baseline only. The API still uses the original collector. Next, isolate sources before expanding the search.
+
+**Dec 15** — All 20 tests passed on Python 3.12.16 with synthetic data. The real local collector returned the correct message and zero foreign messages in four reads across two users with identical filenames. Tests also excluded linked user directories, sources, subfolders, files and hard links. Four invalid HTTP requests returned 422 with zero jobs inserted. Omitting filters selects all six known sources. An empty list selects none. These checks cover a static local tree. Concurrent filesystem changes and live storage remain untested. Next, rank before the 15-file cutoff and exercise both relevance settings.

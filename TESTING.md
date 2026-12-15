@@ -21,7 +21,8 @@ The smoke test mounts ChatInterface and its API client in a fresh browser profil
 - [x] Check missing login, owner-scoped lookup, job dispatch, unfinished results and completed responses.
 - [x] Test the deadline reference rule and scorer, including an unexpected outcome and missing information.
 - [x] Render successful and failed chat flows with the real client and mocked transport.
-- [ ] Run the real collector against disjoint user directories. Include invalid filters, duplicate sources, long documents and edits.
+- [x] Run the real local collector against two user directories. Check invalid filters, duplicate sources and linked paths.
+- [ ] Check long documents and edits in the real collector.
 - [ ] Run a disposable database with two users. Check read, list, cancel and cached data after logout and account changes.
 - [ ] Inject a stalled worker, failed stage, duplicate request and restart. Verify exactly one final result and no false success.
 - [ ] Connect the real Next.js proxy to FastAPI with fake downstream services. Test create, poll, refresh and reopen from history. Verify a 202 cannot appear as a completed report.
