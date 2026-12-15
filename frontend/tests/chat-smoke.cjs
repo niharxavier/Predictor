@@ -3,9 +3,20 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const assert = require("node:assert/strict");
 const ts = require("typescript");
+
+if (process.argv.includes("--verify-detection")) {
+  const result = spawnSync(process.execPath, [__filename, "--mutate-auth"], {
+    encoding: "utf8", timeout: 60000, windowsHide: true,
+  });
+  assert.equal(result.status, 1, "Smoke test must reject a missing auth header");
+  assert.match(result.stderr, /AssertionError/);
+  assert.match(result.stderr, /data-result="failed"/);
+  console.log("PASS smoke test rejects missing auth header");
+  process.exit(0);
+}
 
 const chrome = process.env.CHROME_BIN || (process.platform === "win32"
   ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
@@ -14,7 +25,11 @@ const libs = ["react/umd/react.production.min.js", "react-dom/umd/react-dom.prod
   "clsx/dist/clsx.min.js", "lucide-react/dist/umd/lucide-react.min.js"];
 const modules = ["components/ui/NeonCard", "components/ui/NeonButton", "lib/api", "components/ChatInterface"];
 const bundle = modules.map(name => {
-  const code = fs.readFileSync(name + (name === "lib/api" ? ".ts" : ".tsx"), "utf8");
+  let code = fs.readFileSync(name + (name === "lib/api" ? ".ts" : ".tsx"), "utf8");
+  if (name === "lib/api" && process.argv.includes("--mutate-auth")) {
+    assert.ok(code.includes('headers["Authorization"]'), "Mutation target changed");
+    code = code.replace('headers["Authorization"]', 'headers["X-Missing-Authorization"]');
+  }
   const js = ts.transpileModule(code, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
     jsx: ts.JsxEmit.React, esModuleInterop: true
@@ -77,6 +92,7 @@ try {
       ${bundle}
       (${exercise})(${failure});`);
     const html = execFileSync(chrome, ["--headless", "--disable-background-networking",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
       "--user-data-dir=" + path.join(tmp, String(failure)), "--virtual-time-budget=9500",
       "--dump-dom", pathToFileURL(file).href], { encoding: "utf8", timeout: 30000, windowsHide: true });
     assert.match(html, /data-loading="true"/);
