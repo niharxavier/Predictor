@@ -190,6 +190,19 @@ Predictor/
 
 ## Local development
 
+For credential-free development and automated checks, start with [TESTING.md](TESTING.md).
+Use Python 3.11 in an isolated environment and Node 22. Backend dependencies are
+hash-locked; install with `python -m pip install --require-hashes -r requirements.txt`
+from `integration-service`, then run `python scripts/run_tests.py all`.
+From `frontend`, use `npm ci`, `npm run typecheck`, `npm run test:smoke` and
+`npm run build`. Production builds bundle the locked Inter font locally.
+
+Development goes through feature branches and pull requests targeting `master`.
+The six independent CI checks cover API contracts, forecast reference fixtures,
+context isolation, TypeScript, browser smoke tests and production compilation.
+The infrastructure redesign prioritizes retrieval, reliable orchestration and
+measured forecast behavior; synthetic checks do not establish real-world accuracy.
+
 Each service can run on its own, but Docker Compose is the supported path. For iterating on one service:
 
 ```bash

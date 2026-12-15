@@ -1,0 +1,72 @@
+# Predictor | Winter build
+
+December 14, 2026 through January 12, 2027
+
+**Demo question** — Can I wait for an interview result before my offer expires?
+
+Use a synthetic inbox, calendar and offer letter. Show the supporting messages, flag uncertain dates and compare accepting, waiting and requesting an extension. Change one deadline and show which options change. Keep the demo reproducible offline.
+
+Check a box only after its test passes. Append dated results, limitations and the next step below. Carry unfinished work forward and cut optional scope before skipping verification.
+
+## Week 1 | Find the right evidence
+
+- [x] Dec 14 — Reproduce a missed offer at position 16 and build a lexical ranking baseline.
+- [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
+- [ ] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
+- [ ] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
+- [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
+- [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
+- [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
+
+## Week 2 | Make runs reliable
+
+- [ ] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
+- [ ] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
+- [ ] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
+- [ ] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
+- [ ] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
+- [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
+- [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
+
+## Week 3 | Reuse facts across questions
+
+- [ ] Dec 28 — Store source, observation time and validity for each fact. Test round trips.
+- [ ] Dec 29 — Hash documents and skip unchanged input. Count extraction calls on a second run.
+- [ ] Dec 30 — Supersede the original deadline when an extension arrives. Test historical queries.
+- [ ] Dec 31 — Flag unresolved conflicting dates. Verify ambiguous evidence stays ambiguous.
+- [ ] Jan 1 — Remove derived facts when a source is deleted. Verify isolation across users.
+- [ ] Jan 2 — Invalidate cached answers only for affected scenarios. Edit one of two independent documents.
+- [ ] Jan 3 — Publish cold and warm timings on the same fixture. Require zero repeated extractions for unchanged inputs.
+
+## Week 4 | Compare options
+
+- [ ] Jan 4 — Route deadline questions to date arithmetic. Assert no social simulation is launched.
+- [ ] Jan 5 — Compare accepting, waiting and requesting an extension. Test dates before, on and after expiry.
+- [ ] Jan 6 — Return evidence references and assumptions separately. Reject invented source IDs.
+- [ ] Jan 7 — Render options and source excerpts in the frontend. Check empty and error states.
+- [ ] Jan 8 — Add an editable deadline. Verify that changing it updates only affected options.
+- [ ] Jan 9 — Run the offline demo end to end. Test both an approved and an unconfirmed extension.
+- [ ] Jan 10 — Compare retrieval alone with the decision rules on held-out cases. Report errors and latency separately.
+
+## Final review
+
+- [ ] Jan 11 — Fix the highest-impact regression and rerun all checks from a clean environment.
+- [ ] Jan 12 — Publish demo instructions, architecture diagram, benchmark table, limitations and review notes.
+
+## Build log
+
+**Dec 15 — CI baseline** — A clean Python 3.11 installation passed `pip check`
+and all 20 backend tests. FastAPI 0.121.3 and Starlette 0.50.0 are now pinned in
+a hashed transitive lock. Six independent checks passed on GitHub for `d263fd4`:
+[verified PR run](https://github.com/niharxavier/Predictor/actions/runs/49630299792).
+The forecast group ran three tests and the context group ran eleven; both are
+also included in full discovery. TypeScript, both browser chat flows and the
+production build passed. Each job verifies that a deliberate regression is
+rejected. Restored missing OpenViking submodule metadata after checkout exposed
+the omission, and bundled Inter locally to remove build-time font downloads.
+No live services or model calls were used. This establishes CI infrastructure;
+the retrieval-ranking integration and later product milestones below remain open.
+
+**Dec 14** — Five unit tests passed with Python 3.13. From `integration-service` run `python -m unittest discover -s tests -v`. The legacy selection rule missed the sixteenth email. Distinct keyword matching ranked it first. This single fixture verifies the baseline only. The API still uses the original collector. Next, isolate sources before expanding the search.
+
+**Dec 15** — All 20 tests passed on Python 3.12.16 with synthetic data. The real local collector returned the correct message and zero foreign messages in four reads across two users with identical filenames. Tests also excluded linked user directories, sources, subfolders, files and hard links. Four invalid HTTP requests returned 422 with zero jobs inserted. Omitting filters selects all six known sources. An empty list selects none. These checks cover a static local tree. Concurrent filesystem changes and live storage remain untested. Next, rank before the 15-file cutoff and exercise both relevance settings.

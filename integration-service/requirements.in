@@ -1,0 +1,49 @@
+# FastAPI and web framework
+fastapi==0.121.3
+starlette==0.50.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.20
+aiofiles==23.2.1
+
+# Configuration
+pydantic==2.5.3
+pydantic-settings==2.1.0
+python-dotenv==1.0.0
+
+# HTTP client
+httpx==0.26.0
+
+# OpenViking (will be installed from local path or git)
+# openviking>=0.1.0
+
+# Anthropic
+anthropic==0.18.0
+# Keep the legacy SDK's transitive tokenizer installable on Windows and Linux.
+tokenizers==0.22.1
+
+# Google APIs (Gmail, Calendar)
+google-api-python-client==2.116.0
+google-auth-httplib2==0.2.0
+google-auth-oauthlib==1.2.0
+
+# Slack
+slack-sdk==3.26.2
+
+# Notion
+notion-client==2.2.1
+
+# OpenAI (for Whisper transcription)
+openai==1.10.0
+
+# Audio processing (optional - for getting duration)
+# pydub==0.25.1
+# librosa==0.10.1
+
+# Utilities
+python-dateutil==2.8.2
+
+# Supabase (Postgres + Auth) â€” multi-tenant user/session/token store
+supabase==2.7.4
+
+# JWT verification (Supabase asymmetric JWTs via JWKS)
+PyJWT[crypto]==2.9.0

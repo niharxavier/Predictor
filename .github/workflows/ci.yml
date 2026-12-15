@@ -1,0 +1,168 @@
+name: Predictor CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONHASHSEED: "0"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  backend:
+    name: Backend unit and API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: integration-service
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: integration-service/requirements.txt
+      - name: Install locked dependencies
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Validate dependency compatibility
+        run: python -m pip check
+      - name: Run offline tests
+        run: python scripts/run_tests.py all
+      - name: Verify regression detection
+        run: python scripts/check_detection.py all
+
+  forecast:
+    name: Prediction and forecast evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: integration-service
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: integration-service/requirements.txt
+      - name: Install locked dependencies
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Validate dependency compatibility
+        run: python -m pip check
+      - name: Run offline tests
+        run: python scripts/run_tests.py forecast
+      - name: Verify regression detection
+        run: python scripts/check_detection.py forecast
+
+  context:
+    name: Context retrieval and isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: integration-service
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: integration-service/requirements.txt
+      - name: Install locked dependencies
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Validate dependency compatibility
+        run: python -m pip check
+      - name: Run offline tests
+        run: python scripts/run_tests.py context
+      - name: Verify regression detection
+        run: python scripts/check_detection.py context
+
+  typecheck:
+    name: Frontend TypeScript validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Frontend TypeScript validation
+        run: npm run typecheck
+      - name: Verify regression detection
+        run: node tests/check-static-detection.cjs typecheck
+
+  browser:
+    name: Frontend browser smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify browser availability
+        run: google-chrome --version
+      - name: Frontend browser smoke tests
+        run: npm run test:smoke
+      - name: Verify regression detection
+        run: npm run test:smoke:detection
+
+  build:
+    name: Frontend production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://predictor-test.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-ci-anon-key
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Frontend production build
+        run: npm run build
+      - name: Verify regression detection
+        run: node tests/check-static-detection.cjs build
