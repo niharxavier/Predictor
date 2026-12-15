@@ -62,3 +62,13 @@ class PredictionAPI(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.json()["status"], "completed")
             self.assertEqual(response.json()["simulation_id"], "job")
         self.assertEqual(response.json()["report"], {"summary": "Friday"})
+
+    async def test_invalid_sources_rejected_before_job_creation(self):
+        for source in ("../bob", "/tmp", "other", "emails/subfolder"):
+            with self.subTest(source=source):
+                response = await self.client.post(
+                    "http://test/api/predict",
+                    json={"query": "Deadline?", "context_filters": ["emails", source]},
+                )
+                self.assertEqual(response.status_code, 422)
+        self.db.insert_simulation.assert_not_called()

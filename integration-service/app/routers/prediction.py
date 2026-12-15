@@ -10,8 +10,11 @@ OpenViking namespace.
 
 import asyncio
 import logging
+import os
 from pathlib import Path
-from typing import Optional, List
+import re
+import stat
+from typing import List, Literal, Optional, get_args
 
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
@@ -36,9 +39,43 @@ def _out_status(db_status: str) -> str:
     return _STATUS_OUT.get(db_status, db_status)
 
 
+ContextSource = Literal["emails", "calendar", "drive", "slack", "notion", "voice"]
+_CONTEXT_SOURCES = get_args(ContextSource)
+_LOCAL_ROOT = Path("data/openviking")
+
+
+def _plain_directory(path: Path) -> bool:
+    # Reject Windows junctions as well as symbolic links.
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and not (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _markdown_files(folder: Path):
+    if not _plain_directory(folder):
+        return
+    for directory, children, names in os.walk(folder):
+        current = Path(directory)
+        children[:] = [name for name in children if _plain_directory(current / name)]
+        for name in names:
+            if not name.endswith(".md"):
+                continue
+            path = current / name
+            try:
+                info = path.lstat()
+            except OSError:
+                continue
+            if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                yield path
+
+
 class PredictionRequest(BaseModel):
     query: str
-    context_filters: Optional[List[str]] = None
+    context_filters: Optional[List[ContextSource]] = None
     simulation_rounds: int = 10
     platform: str = "reddit"
     use_relevant_context_only: bool = True
@@ -58,8 +95,15 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
     only from the caller's namespaced directory so context never leaks between
     users.
     """
-    data_root = Path("./data/openviking") / ov_user_id
-    context_types = filters or ["emails", "calendar", "drive", "slack", "notion", "voice"]
+    if not ov_user_id or not re.fullmatch(r"[A-Za-z0-9_-]+", ov_user_id):
+        raise ValueError("Invalid context namespace")
+    data_root = _LOCAL_ROOT / ov_user_id
+    # Omission selects all known sources. An explicit empty selection reads none.
+    context_types = _CONTEXT_SOURCES if filters is None else tuple(dict.fromkeys(filters))
+    if any(source not in _CONTEXT_SOURCES for source in context_types):
+        raise ValueError("Unknown context source")
+    if not all(_plain_directory(path) for path in (_LOCAL_ROOT.parent, _LOCAL_ROOT, data_root)):
+        context_types = ()
 
     # Keep the context bounded so the MiroFish graph build stays fast. Dumping
     # every ingested doc (hundreds of KB) produced ~900 extraction chunks and a
@@ -75,9 +119,7 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
         if total >= MAX_TOTAL:
             break
         folder = data_root / ctx_type
-        if not folder.exists():
-            continue
-        files = sorted(folder.rglob("*.md"))[:MAX_FILES_PER_TYPE]
+        files = sorted(_markdown_files(folder))[:MAX_FILES_PER_TYPE]
         if not files:
             continue
         section_lines = [f"\n=== {ctx_type.upper()} ==="]
