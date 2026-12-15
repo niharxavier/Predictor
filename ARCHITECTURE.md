@@ -1,5 +1,11 @@
 # Multi-Agent Swarm Life Predictor - Architecture
 
+> This document describes the original social-simulation design. The redesign
+> prioritizes the prediction engine, context retrieval, reliable orchestration
+> and forecast evaluation. See `WINTER_PLAN.md` for staged work and `TESTING.md`
+> for the offline CI contract. Passing synthetic fixtures does not validate live
+> model accuracy, production storage or full-stack recovery.
+
 ## Overview
 
 This project integrates **OpenViking** (context database) with **MiroFish** (multi-agent prediction engine) to create a personal life prediction system that ingests data from multiple sources and simulates possible outcomes.

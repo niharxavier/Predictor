@@ -55,6 +55,18 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 ## Build log
 
+**Dec 15 — CI baseline** — A clean Python 3.11 installation passed `pip check`
+and all 20 backend tests. FastAPI 0.121.3 and Starlette 0.50.0 are now pinned in
+a hashed transitive lock. Six independent checks passed on GitHub for `d263fd4`:
+[verified PR run](https://github.com/niharxavier/Predictor/actions/runs/49630299792).
+The forecast group ran three tests and the context group ran eleven; both are
+also included in full discovery. TypeScript, both browser chat flows and the
+production build passed. Each job verifies that a deliberate regression is
+rejected. Restored missing OpenViking submodule metadata after checkout exposed
+the omission, and bundled Inter locally to remove build-time font downloads.
+No live services or model calls were used. This establishes CI infrastructure;
+the retrieval-ranking integration and later product milestones below remain open.
+
 **Dec 14** — Five unit tests passed with Python 3.13. From `integration-service` run `python -m unittest discover -s tests -v`. The legacy selection rule missed the sixteenth email. Distinct keyword matching ranked it first. This single fixture verifies the baseline only. The API still uses the original collector. Next, isolate sources before expanding the search.
 
 **Dec 15** — All 20 tests passed on Python 3.12.16 with synthetic data. The real local collector returned the correct message and zero foreign messages in four reads across two users with identical filenames. Tests also excluded linked user directories, sources, subfolders, files and hard links. Four invalid HTTP requests returned 422 with zero jobs inserted. Omitting filters selects all six known sources. An empty list selects none. These checks cover a static local tree. Concurrent filesystem changes and live storage remain untested. Next, rank before the 15-file cutoff and exercise both relevance settings.
