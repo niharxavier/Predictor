@@ -17,7 +17,8 @@ try {
     encoding: "utf8", timeout: 240000, windowsHide: true,
   });
   const output = result.stdout + result.stderr;
-  assert.equal(result.status, 1, output);
+  // tsc uses 2 for diagnostics; Next.js wraps compilation failures with 1.
+  assert.equal(result.status, mode === "typecheck" ? 2 : 1, output);
   assert.ok(output.includes(path.basename(probe)), output);
   assert.ok(output.includes("Type 'number' is not assignable to type 'string'"), output);
   console.log(`PASS ${mode} rejects a TypeScript regression`);
