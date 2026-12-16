@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from app.security import AuthedUser, require_user
 from app.services import supabase_client
 from app.services.mirofish_client import MiroFishClient
+from app.services.retrieval import rank_documents
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,7 +89,18 @@ class PredictionResponse(BaseModel):
     message: str
 
 
-def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list]) -> str:
+def _read_documents(folder: Path, paths):
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        yield path.relative_to(folder).as_posix(), text
+
+
+def _collect_local_context(
+    ov_user_id: str, query: str, filters: Optional[list], *, use_relevant_context_only: bool = True
+) -> str:
     """Read the user's locally-stored OpenViking markdown and format as text.
 
     Falls back gracefully when the user has not ingested anything yet. Reads
@@ -105,10 +117,6 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
     if not all(_plain_directory(path) for path in (_LOCAL_ROOT.parent, _LOCAL_ROOT, data_root)):
         context_types = ()
 
-    # Keep the context bounded so the MiroFish graph build stays fast. Dumping
-    # every ingested doc (hundreds of KB) produced ~900 extraction chunks and a
-    # 30-40 min build. NOTE: files are taken first-N here (not relevance-ranked)
-    # in local-fallback mode — semantic retrieval is a follow-up.
     MAX_PER_FILE = 2000
     MAX_TOTAL = 50000
     MAX_FILES_PER_TYPE = 15
@@ -119,20 +127,23 @@ def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list])
         if total >= MAX_TOTAL:
             break
         folder = data_root / ctx_type
-        files = sorted(_markdown_files(folder))[:MAX_FILES_PER_TYPE]
-        if not files:
-            continue
-        section_lines = [f"\n=== {ctx_type.upper()} ==="]
-        for f in files:
+        paths = _markdown_files(folder)
+        if use_relevant_context_only:
+            # Score full documents before applying either per-source or excerpt limits.
+            selected = rank_documents(query, _read_documents(folder, paths), MAX_FILES_PER_TYPE)
+        else:
+            # Keep filename order and bounded reads when relevance is disabled.
+            selected = _read_documents(folder, sorted(paths)[:MAX_FILES_PER_TYPE])
+
+        section_lines = []
+        for _, body in selected:
             if total >= MAX_TOTAL:
                 break
-            try:
-                text = f.read_text(encoding="utf-8")[:MAX_PER_FILE]
-            except Exception:
-                continue
+            text = body[:MAX_PER_FILE]
             section_lines.append(text)
             total += len(text)
-        sections.append("\n".join(section_lines))
+        if section_lines:
+            sections.append(f"\n=== {ctx_type.upper()} ===\n" + "\n".join(section_lines))
 
     if not sections:
         return f"""# Personal Context for: {query}
@@ -178,7 +189,8 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
         )
 
         context_text = _collect_local_context(
-            ov_user_id, request.query, request.context_filters
+            ov_user_id, request.query, request.context_filters,
+            use_relevant_context_only=request.use_relevant_context_only,
         )
 
         project_id = await mf.generate_ontology(context_text, request.query)
