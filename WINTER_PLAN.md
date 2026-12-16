@@ -12,7 +12,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 - [x] Dec 14 — Reproduce a missed offer at position 16 and build a lexical ranking baseline.
 - [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
-- [ ] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
+- [x] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
 - [ ] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
 - [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
 - [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
@@ -70,3 +70,14 @@ the retrieval-ranking integration and later product milestones below remain open
 **Dec 14** — Five unit tests passed with Python 3.13. From `integration-service` run `python -m unittest discover -s tests -v`. The legacy selection rule missed the sixteenth email. Distinct keyword matching ranked it first. This single fixture verifies the baseline only. The API still uses the original collector. Next, isolate sources before expanding the search.
 
 **Dec 15** — All 20 tests passed on Python 3.12.16 with synthetic data. The real local collector returned the correct message and zero foreign messages in four reads across two users with identical filenames. Tests also excluded linked user directories, sources, subfolders, files and hard links. Four invalid HTTP requests returned 422 with zero jobs inserted. Omitting filters selects all six known sources. An empty list selects none. These checks cover a static local tree. Concurrent filesystem changes and live storage remain untested. Next, rank before the 15-file cutoff and exercise both relevance settings.
+
+**Dec 16** — The real prediction collector missed the offer before the fix.
+With ranking on, email 16 of 16 placed first among 15 selected messages.
+With ranking off, the first 15 filenames were preserved and the offer was
+absent. A separate ranked read excluded a foreign match and a filtered source.
+All 22 offline tests passed on Python 3.12.16, and the context suite detected
+reversed scoring. Local tests used an uncommitted Supabase import stub because
+the environment lacked deprecation and realtime. MiroFish was mocked.
+Ranking scans full documents, but excerpts still show only the first 2,000
+characters. Next, keep late evidence, deduplicate sources and enforce the
+total text limit.
