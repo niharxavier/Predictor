@@ -111,3 +111,44 @@ class ContextScope(unittest.TestCase):
                 if relevant:
                     expected = ["ACORN offer deadline Friday", *expected[:14]]
                 self.assertEqual(messages, expected)
+
+    def test_late_evidence_beats_an_early_partial_match(self):
+        body = "Offer overview\n" + "routine text " * 1000 + "ACORN offer deadline Friday"
+        self.write("demo", "drive/letter.md", body)
+        result = api._collect_local_context("demo", "ACORN offer deadline", ["drive"])
+        excerpt = result.split("=== DRIVE ===\n")[1]
+        self.assertIn("ACORN offer deadline Friday", excerpt)
+        self.assertLessEqual(len(excerpt), 2000)
+        self.assertIn(excerpt, body)
+
+    def test_duplicates_do_not_consume_source_slots(self):
+        self.write("demo", "emails/a.md", "Deadline shared")
+        for index in range(15):
+            self.write("demo", f"drive/{index:02}.md", "Deadline shared\n")
+        self.write("demo", "drive/15.md", "Deadline unique")
+        self.write("demo", "calendar/event.md", "Deadline shared")
+        for relevant in (True, False):
+            with self.subTest(relevant=relevant):
+                result = self.collect("demo", ["emails", "drive", "calendar"], relevant)
+                self.assertEqual(result.count("Deadline shared"), 1)
+                self.assertIn("Deadline unique", result)
+                self.assertNotIn("=== CALENDAR ===", result)
+
+    def test_total_includes_header_separators_and_partial_last_excerpt(self):
+        for source in ("emails", "drive"):
+            for index in range(15):
+                body = f"Deadline {source} {index:02} " + "é" * 2000
+                self.write("demo", f"{source}/{index:02}.md", body)
+        for relevant in (True, False):
+            with self.subTest(relevant=relevant):
+                result = self.collect("demo", ["emails", "drive"], relevant)
+                self.assertEqual(len(result), 50000)
+                self.assertIn("Deadline drive 09", result)
+                self.assertNotIn("Deadline drive 10", result)
+
+    def test_oversized_query_cannot_overflow_fallback_or_context(self):
+        query = "Deadline " * 6000
+        for sources in ([], ["emails"]):
+            result = api._collect_local_context("alice", query, sources,
+                                                use_relevant_context_only=False)
+            self.assertLessEqual(len(result), 50000)

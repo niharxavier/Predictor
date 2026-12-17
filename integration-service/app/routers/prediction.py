@@ -9,6 +9,8 @@ OpenViking namespace.
 """
 
 import asyncio
+from hashlib import sha256
+from itertools import islice
 import logging
 import os
 from pathlib import Path
@@ -22,7 +24,7 @@ from pydantic import BaseModel
 from app.security import AuthedUser, require_user
 from app.services import supabase_client
 from app.services.mirofish_client import MiroFishClient
-from app.services.retrieval import rank_documents
+from app.services.retrieval import evidence_excerpt, rank_documents
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -89,12 +91,24 @@ class PredictionResponse(BaseModel):
     message: str
 
 
-def _read_documents(folder: Path, paths):
+def _body_digest(text: str) -> bytes:
+    return sha256(text.strip().encode("utf-8")).digest()
+
+
+def _read_documents(folder: Path, paths, emitted: set[bytes]):
+    """Suppress duplicate bodies before they can consume a selection slot."""
+    seen = set()
     for path in paths:
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
+        if not text.strip():
+            continue
+        digest = _body_digest(text)
+        if digest in seen or digest in emitted:
+            continue
+        seen.add(digest)
         yield path.relative_to(folder).as_posix(), text
 
 
@@ -121,32 +135,33 @@ def _collect_local_context(
     MAX_TOTAL = 50000
     MAX_FILES_PER_TYPE = 15
 
-    sections = []
-    total = 0
+    header = f"# Personal Context for: {query}\n\n"[:MAX_TOTAL]
+    remaining = MAX_TOTAL - len(header)
+    parts = [header]
+    emitted = set()
     for ctx_type in context_types:
-        if total >= MAX_TOTAL:
-            break
+        prefix = ("\n\n" if len(parts) > 1 else "") + f"\n=== {ctx_type.upper()} ===\n"
+        if remaining <= len(prefix):
+            continue
         folder = data_root / ctx_type
-        paths = _markdown_files(folder)
+        documents = _read_documents(folder, sorted(_markdown_files(folder)), emitted)
         if use_relevant_context_only:
-            # Score full documents before applying either per-source or excerpt limits.
-            selected = rank_documents(query, _read_documents(folder, paths), MAX_FILES_PER_TYPE)
+            selected = rank_documents(query, documents, MAX_FILES_PER_TYPE)
         else:
-            # Keep filename order and bounded reads when relevance is disabled.
-            selected = _read_documents(folder, sorted(paths)[:MAX_FILES_PER_TYPE])
+            selected = islice(documents, MAX_FILES_PER_TYPE)
 
-        section_lines = []
         for _, body in selected:
-            if total >= MAX_TOTAL:
+            limit = min(MAX_PER_FILE, remaining - len(prefix))
+            if limit <= 0:
                 break
-            text = body[:MAX_PER_FILE]
-            section_lines.append(text)
-            total += len(text)
-        if section_lines:
-            sections.append(f"\n=== {ctx_type.upper()} ===\n" + "\n".join(section_lines))
+            excerpt = evidence_excerpt(query, body, limit) if use_relevant_context_only else body[:limit]
+            emitted.add(_body_digest(body))
+            parts.extend((prefix, excerpt))
+            remaining -= len(prefix) + len(excerpt)
+            prefix = "\n"
 
-    if not sections:
-        return f"""# Personal Context for: {query}
+    if len(parts) == 1:
+        fallback = f"""# Personal Context for: {query}
 
 No connected personal data was available for this user yet.
 
@@ -174,9 +189,9 @@ The user asked: "{query}"
 ## Prediction task
 Simulate likely consequences, second-order effects, risks, and practical recommendations for the user's question.
 """
+        return fallback[:MAX_TOTAL]
 
-    header = f"# Personal Context for: {query}\n\n"
-    return header + "\n\n".join(sections)
+    return "".join(parts)
 
 
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
