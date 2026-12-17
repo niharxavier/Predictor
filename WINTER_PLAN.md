@@ -13,7 +13,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 14 — Reproduce a missed offer at position 16 and build a lexical ranking baseline.
 - [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
 - [x] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
-- [ ] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
+- [x] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
 - [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
 - [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
 - [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
@@ -81,3 +81,15 @@ the environment lacked deprecation and realtime. MiroFish was mocked.
 Ranking scans full documents, but excerpts still show only the first 2,000
 characters. Next, keep late evidence, deduplicate sources and enforce the
 total text limit.
+
+**Dec 17** — Both relevance modes returned exactly 50,000 characters on a
+30-file fixture, down from 50,091 including headings and separators. Across
+three sources, 17 copies of one message appeared once and the unique sixteenth
+Drive file survived. Ranked mode retained the final deadline in a 13,042-character
+letter within a 2,000-character excerpt. On 2,000 seeded synthetic cases
+(seed 17), the excerpt matched exhaustive search for distinct query term count.
+All 26 offline tests passed with a local Supabase import stub, and the context
+mutation check passed. Deduplication ignores surrounding whitespace only.
+The cap applies to output characters, not input reads or model tokens.
+Next, preserve source IDs and distinguish failed reads from missing evidence
+with fake storage adapters.
