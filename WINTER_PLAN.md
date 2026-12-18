@@ -14,7 +14,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
 - [x] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
 - [x] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
-- [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
+- [x] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
 - [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
 - [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
 
@@ -93,3 +93,14 @@ mutation check passed. Deduplication ignores surrounding whitespace only.
 The cap applies to output characters, not input reads or model tokens.
 Next, preserve source IDs and distinguish failed reads from missing evidence
 with fake storage adapters.
+
+**Dec 18** — Temporary local storage and a fake OpenViking SDK produced the
+same excerpt and source ID (`emails/inbox/a%20b.md`). Labels count toward the
+50,000-character limit. Empty and nonmatching results kept the scenario fallback.
+A denied SDK read failed the job before any ontology call. Four invalid SDK
+paths triggered zero reads. Local permission, decoding and listing failures
+also raised explicit errors. All 33 offline tests passed, including 24 context
+tests, and the context mutation check passed. Local runs used a Supabase
+import stub. Live SDK compatibility remains unverified. IDs identify the
+selected storage path, so differently named copies can have different IDs.
+Next, freeze 20 labeled questions and compare top-five hits with filename order.
