@@ -9,6 +9,8 @@ OpenViking namespace.
 """
 
 import asyncio
+from hashlib import sha256
+from itertools import islice
 import logging
 import os
 from pathlib import Path
@@ -16,12 +18,16 @@ import re
 import stat
 from typing import List, Literal, Optional, get_args
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from app.security import AuthedUser, require_user
 from app.services import supabase_client
 from app.services.mirofish_client import MiroFishClient
+from app.services.openviking_client import ContextReadError, OpenVikingClient
+from app.services.retrieval import evidence_excerpt, rank_documents
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -48,8 +54,10 @@ def _plain_directory(path: Path) -> bool:
     # Reject Windows junctions as well as symbolic links.
     try:
         info = path.lstat()
-    except OSError:
+    except FileNotFoundError:
         return False
+    except OSError:
+        raise ContextReadError() from None
     return stat.S_ISDIR(info.st_mode) and not (
         getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
     )
@@ -58,7 +66,10 @@ def _plain_directory(path: Path) -> bool:
 def _markdown_files(folder: Path):
     if not _plain_directory(folder):
         return
-    for directory, children, names in os.walk(folder):
+    def failed_walk(error):
+        raise ContextReadError() from None
+
+    for directory, children, names in os.walk(folder, onerror=failed_walk):
         current = Path(directory)
         children[:] = [name for name in children if _plain_directory(current / name)]
         for name in names:
@@ -68,7 +79,7 @@ def _markdown_files(folder: Path):
             try:
                 info = path.lstat()
             except OSError:
-                continue
+                raise ContextReadError() from None
             if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
                 yield path
 
@@ -88,54 +99,105 @@ class PredictionResponse(BaseModel):
     message: str
 
 
-def _collect_local_context(ov_user_id: str, query: str, filters: Optional[list]) -> str:
+def _body_digest(text: str) -> bytes:
+    return sha256(text.strip().encode("utf-8")).digest()
+
+
+def _local_documents(folder: Path):
+    for path in sorted(_markdown_files(folder)):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            raise ContextReadError() from None
+        yield path.relative_to(folder).as_posix(), text
+
+
+def _unique_documents(documents, emitted: set[bytes]):
+    """Suppress duplicate bodies before they can consume a selection slot."""
+    seen = set()
+    for source_id, text in documents:
+        if not text.strip():
+            continue
+        digest = _body_digest(text)
+        if digest in seen or digest in emitted:
+            continue
+        seen.add(digest)
+        yield source_id, text
+
+
+def _sources(ov_user_id, filters):
+    if not ov_user_id or not re.fullmatch(r"[A-Za-z0-9_-]+", ov_user_id):
+        raise ValueError("Invalid context namespace")
+    sources = _CONTEXT_SOURCES if filters is None else tuple(dict.fromkeys(filters))
+    if any(source not in _CONTEXT_SOURCES for source in sources):
+        raise ValueError("Unknown context source")
+    return sources
+
+
+def _collect_local_context(
+    ov_user_id: str, query: str, filters: Optional[list], *, use_relevant_context_only: bool = True
+) -> str:
     """Read the user's locally-stored OpenViking markdown and format as text.
 
     Falls back gracefully when the user has not ingested anything yet. Reads
     only from the caller's namespaced directory so context never leaks between
     users.
     """
-    if not ov_user_id or not re.fullmatch(r"[A-Za-z0-9_-]+", ov_user_id):
-        raise ValueError("Invalid context namespace")
+    context_types = _sources(ov_user_id, filters)
     data_root = _LOCAL_ROOT / ov_user_id
-    # Omission selects all known sources. An explicit empty selection reads none.
-    context_types = _CONTEXT_SOURCES if filters is None else tuple(dict.fromkeys(filters))
-    if any(source not in _CONTEXT_SOURCES for source in context_types):
-        raise ValueError("Unknown context source")
-    if not all(_plain_directory(path) for path in (_LOCAL_ROOT.parent, _LOCAL_ROOT, data_root)):
+    if context_types and not all(_plain_directory(p) for p in (_LOCAL_ROOT.parent, _LOCAL_ROOT, data_root)):
         context_types = ()
+    groups = ((source, _local_documents(data_root / source)) for source in context_types)
+    return _format_context(query, groups, use_relevant_context_only)
 
-    # Keep the context bounded so the MiroFish graph build stays fast. Dumping
-    # every ingested doc (hundreds of KB) produced ~900 extraction chunks and a
-    # 30-40 min build. NOTE: files are taken first-N here (not relevance-ranked)
-    # in local-fallback mode — semantic retrieval is a follow-up.
+
+async def _prediction_context(ov_user_id, request, storage):
+    if storage.ov_user_id != ov_user_id:
+        raise ContextReadError()
+    if not storage.sdk_available:
+        return _collect_local_context(
+            ov_user_id, request.query, request.context_filters,
+            use_relevant_context_only=request.use_relevant_context_only,
+        )
+    groups = []
+    for source in _sources(ov_user_id, request.context_filters):
+        documents = await storage.prediction_documents(source)
+        groups.append((source, sorted(documents.items())))
+    return _format_context(request.query, groups, request.use_relevant_context_only)
+
+
+def _format_context(query, groups, use_relevant_context_only):
     MAX_PER_FILE = 2000
     MAX_TOTAL = 50000
     MAX_FILES_PER_TYPE = 15
 
-    sections = []
-    total = 0
-    for ctx_type in context_types:
-        if total >= MAX_TOTAL:
-            break
-        folder = data_root / ctx_type
-        files = sorted(_markdown_files(folder))[:MAX_FILES_PER_TYPE]
-        if not files:
+    header = f"# Personal Context for: {query}\n\n"[:MAX_TOTAL]
+    remaining = MAX_TOTAL - len(header)
+    parts = [header]
+    emitted = set()
+    for ctx_type, rows in groups:
+        prefix = ("\n\n" if len(parts) > 1 else "") + f"\n=== {ctx_type.upper()} ===\n"
+        if remaining <= len(prefix):
             continue
-        section_lines = [f"\n=== {ctx_type.upper()} ==="]
-        for f in files:
-            if total >= MAX_TOTAL:
-                break
-            try:
-                text = f.read_text(encoding="utf-8")[:MAX_PER_FILE]
-            except Exception:
-                continue
-            section_lines.append(text)
-            total += len(text)
-        sections.append("\n".join(section_lines))
+        documents = _unique_documents(rows, emitted)
+        if use_relevant_context_only:
+            selected = rank_documents(query, documents, MAX_FILES_PER_TYPE)
+        else:
+            selected = islice(documents, MAX_FILES_PER_TYPE)
 
-    if not sections:
-        return f"""# Personal Context for: {query}
+        for source_id, body in selected:
+            label = f"[source: {ctx_type}/{quote(source_id)}]\n"
+            limit = min(MAX_PER_FILE, remaining - len(prefix) - len(label))
+            if limit <= 0:
+                break
+            excerpt = evidence_excerpt(query, body, limit) if use_relevant_context_only else body[:limit]
+            emitted.add(_body_digest(body))
+            parts.extend((prefix, label, excerpt))
+            remaining -= len(prefix) + len(label) + len(excerpt)
+            prefix = "\n"
+
+    if len(parts) == 1:
+        fallback = f"""# Personal Context for: {query}
 
 No connected personal data was available for this user yet.
 
@@ -163,9 +225,9 @@ The user asked: "{query}"
 ## Prediction task
 Simulate likely consequences, second-order effects, risks, and practical recommendations for the user's question.
 """
+        return fallback[:MAX_TOTAL]
 
-    header = f"# Personal Context for: {query}\n\n"
-    return header + "\n\n".join(sections)
+    return "".join(parts)
 
 
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
@@ -177,9 +239,11 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
             simulation_id, status="running", updated_at=supabase_client.utcnow_iso()
         )
 
-        context_text = _collect_local_context(
-            ov_user_id, request.query, request.context_filters
-        )
+        try:
+            storage = OpenVikingClient.for_user(user_id)
+        except Exception:
+            raise ContextReadError() from None
+        context_text = await _prediction_context(ov_user_id, request, storage)
 
         project_id = await mf.generate_ontology(context_text, request.query)
         graph_id = await mf.build_graph(project_id)

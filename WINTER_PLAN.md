@@ -12,9 +12,9 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 - [x] Dec 14 — Reproduce a missed offer at position 16 and build a lexical ranking baseline.
 - [x] Dec 15 — Restrict sources to known folders and test invalid paths, links and two isolated users.
-- [ ] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
-- [ ] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
-- [ ] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
+- [x] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
+- [x] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
+- [x] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
 - [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
 - [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
 
@@ -70,3 +70,37 @@ the retrieval-ranking integration and later product milestones below remain open
 **Dec 14** — Five unit tests passed with Python 3.13. From `integration-service` run `python -m unittest discover -s tests -v`. The legacy selection rule missed the sixteenth email. Distinct keyword matching ranked it first. This single fixture verifies the baseline only. The API still uses the original collector. Next, isolate sources before expanding the search.
 
 **Dec 15** — All 20 tests passed on Python 3.12.16 with synthetic data. The real local collector returned the correct message and zero foreign messages in four reads across two users with identical filenames. Tests also excluded linked user directories, sources, subfolders, files and hard links. Four invalid HTTP requests returned 422 with zero jobs inserted. Omitting filters selects all six known sources. An empty list selects none. These checks cover a static local tree. Concurrent filesystem changes and live storage remain untested. Next, rank before the 15-file cutoff and exercise both relevance settings.
+
+**Dec 16** — The real prediction collector missed the offer before the fix.
+With ranking on, email 16 of 16 placed first among 15 selected messages.
+With ranking off, the first 15 filenames were preserved and the offer was
+absent. A separate ranked read excluded a foreign match and a filtered source.
+All 22 offline tests passed on Python 3.12.16, and the context suite detected
+reversed scoring. Local tests used an uncommitted Supabase import stub because
+the environment lacked deprecation and realtime. MiroFish was mocked.
+Ranking scans full documents, but excerpts still show only the first 2,000
+characters. Next, keep late evidence, deduplicate sources and enforce the
+total text limit.
+
+**Dec 17** — Both relevance modes returned exactly 50,000 characters on a
+30-file fixture, down from 50,091 including headings and separators. Across
+three sources, 17 copies of one message appeared once and the unique sixteenth
+Drive file survived. Ranked mode retained the final deadline in a 13,042-character
+letter within a 2,000-character excerpt. On 2,000 seeded synthetic cases
+(seed 17), the excerpt matched exhaustive search for distinct query term count.
+All 26 offline tests passed with a local Supabase import stub, and the context
+mutation check passed. Deduplication ignores surrounding whitespace only.
+The cap applies to output characters, not input reads or model tokens.
+Next, preserve source IDs and distinguish failed reads from missing evidence
+with fake storage adapters.
+
+**Dec 18** — Temporary local storage and a fake OpenViking SDK produced the
+same excerpt and source ID (`emails/inbox/a%20b.md`). Labels count toward the
+50,000-character limit. Empty and nonmatching results kept the scenario fallback.
+A denied SDK read failed the job before any ontology call. Four invalid SDK
+paths triggered zero reads. Local permission, decoding and listing failures
+also raised explicit errors. All 33 offline tests passed, including 24 context
+tests, and the context mutation check passed. Local runs used a Supabase
+import stub. Live SDK compatibility remains unverified. IDs identify the
+selected storage path, so differently named copies can have different IDs.
+Next, freeze 20 labeled questions and compare top-five hits with filename order.
