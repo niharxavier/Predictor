@@ -10,11 +10,19 @@ health checks and falls back to the shared namespace.
 """
 
 import logging
+import re
 from typing import List, Dict, Any, Optional
 import os
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+
+class ContextReadError(RuntimeError):
+    """Safe to expose to the job owner without leaking paths or provider details."""
+
+    def __init__(self):
+        super().__init__("Could not read prediction context")
 
 
 class OpenVikingClient:
@@ -204,6 +212,50 @@ class OpenVikingClient:
 {transcript_data.get('text', '')}
 """
         return await self._store("voice", transcript_id, path, content)
+
+    async def prediction_documents(self, source: str) -> dict[str, str]:
+        """Read a scoped SDK listing without treating a provider error as an empty result."""
+        if not self.ov_user_id or not re.fullmatch(r"[A-Za-z0-9_-]+", self.ov_user_id):
+            raise ContextReadError()
+        if source not in ("emails", "calendar", "drive", "slack", "notion", "voice"):
+            raise ContextReadError()
+        root = f"{self.workspace_root}/{source}/"
+        pending = [root.rstrip("/")]
+        documents = {}
+        visited = set()
+        try:
+            while pending:
+                folder = pending.pop()
+                if folder in visited:
+                    continue
+                visited.add(folder)
+                try:
+                    entries = await self.client.list(folder)
+                except FileNotFoundError:
+                    if folder == root.rstrip("/"):
+                        return {}
+                    raise
+                for entry in entries:
+                    uri = entry.get("uri") or entry["path"]
+                    if not uri.startswith(folder + "/"):
+                        raise ContextReadError()
+                    relative = uri[len(root):].rstrip("/")
+                    # Reject ambiguous URI components before any SDK read.
+                    if any(part in ("", ".", "..") or re.search(r"[\\%?#\x00-\x1f]", part)
+                           for part in relative.split("/")):
+                        raise ContextReadError()
+                    if entry.get("isDir") or entry.get("is_dir"):
+                        pending.append(root + relative)
+                    elif uri.endswith(".md"):
+                        body = entry.get("content")
+                        if body is None:
+                            body = await self.client.read(uri)
+                        if not isinstance(body, str):
+                            raise ContextReadError()
+                        documents[relative] = body
+        except Exception:
+            raise ContextReadError() from None
+        return documents
 
     async def search_context(
         self,

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
 
 from app.routers import prediction as api
 
@@ -94,6 +95,8 @@ class ContextScope(unittest.TestCase):
             with (
                 self.subTest(relevant=relevant),
                 patch.object(api, "supabase_client"),
+                patch.object(api.OpenVikingClient, "for_user",
+                             return_value=SimpleNamespace(ov_user_id="demo", sdk_available=False)),
                 patch.object(api, "MiroFishClient", return_value=AsyncMock()) as client,
                 patch.object(api.asyncio, "sleep", new_callable=AsyncMock),
             ):
@@ -110,13 +113,15 @@ class ContextScope(unittest.TestCase):
                 expected = [f"Offer newsletter {i:02}" for i in range(15)]
                 if relevant:
                     expected = ["ACORN offer deadline Friday", *expected[:14]]
-                self.assertEqual(messages, expected)
+                self.assertEqual(messages[1::2], expected)
+                ids = [15, *range(14)] if relevant else list(range(15))
+                self.assertEqual(messages[::2], [f"[source: emails/{i:02}.md]" for i in ids])
 
     def test_late_evidence_beats_an_early_partial_match(self):
         body = "Offer overview\n" + "routine text " * 1000 + "ACORN offer deadline Friday"
         self.write("demo", "drive/letter.md", body)
         result = api._collect_local_context("demo", "ACORN offer deadline", ["drive"])
-        excerpt = result.split("=== DRIVE ===\n")[1]
+        excerpt = result.split("[source: drive/letter.md]\n")[1]
         self.assertIn("ACORN offer deadline Friday", excerpt)
         self.assertLessEqual(len(excerpt), 2000)
         self.assertIn(excerpt, body)
@@ -152,3 +157,95 @@ class ContextScope(unittest.TestCase):
             result = api._collect_local_context("alice", query, sources,
                                                 use_relevant_context_only=False)
             self.assertLessEqual(len(result), 50000)
+
+
+class AdapterTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())) / "store"
+        self.enterContext(patch.object(api, "_LOCAL_ROOT", self.root))
+        self.folder = self.root / "alice" / "emails"
+        self.folder.mkdir(parents=True)
+        self.request = api.PredictionRequest(query="Deadline?", context_filters=["emails"])
+        self.base = "viking://user/alice/emails"
+        self.sdk = AsyncMock()
+        self.enterContext(patch.dict("sys.modules", {"openviking": None}))
+        self.storage = api.OpenVikingClient(ov_user_id="alice")
+        self.storage.client = self.sdk
+
+    async def collect(self, remote):
+        self.storage.sdk_available = remote
+        return await api._prediction_context("alice", self.request, self.storage)
+
+    async def test_nested_source_id_survives_both_adapters(self):
+        folder = self.folder / "inbox"
+        folder.mkdir()
+        (folder / "a b.md").write_text("Deadline Friday", encoding="utf-8")
+        uri = self.base + "/inbox/a b.md"
+        self.sdk.list.side_effect = [
+            [{"uri": self.base + "/inbox", "isDir": True}],
+            [{"path": uri}],
+        ]
+        self.sdk.read.return_value = "Deadline Friday"
+        local = await self.collect(False)
+        self.assertEqual(local, await self.collect(True))
+        self.assertIn("[source: emails/inbox/a%20b.md]\nDeadline Friday", local)
+        self.assertNotIn("alice", local)
+        self.sdk.read.assert_awaited_once_with(uri)
+
+    async def test_empty_and_nonmatching_results_are_not_read_errors(self):
+        self.sdk.list.side_effect = [[], FileNotFoundError(), [
+            {"path": self.base + "/a.md", "content": "Lunch"}]]
+        for remote in (False, True, True, True):
+            self.assertIn("No connected personal data", await self.collect(remote))
+        self.sdk.read.assert_not_awaited()
+
+    async def test_local_read_and_listing_failures(self):
+        (self.folder / "bad.md").write_bytes(bytes([255]))
+        with self.assertRaises(api.ContextReadError):
+            await self.collect(False)
+        with patch.object(Path, "read_text", side_effect=PermissionError("private")):
+            with self.assertRaises(api.ContextReadError):
+                await self.collect(False)
+        with patch.object(api.os, "scandir", side_effect=PermissionError("private")):
+            with self.assertRaises(api.ContextReadError):
+                await self.collect(False)
+
+    async def test_reject_unscoped_sdk_results_before_read(self):
+        for path in ("viking://user/bob/emails/a.md", self.base + "/../drive/a.md",
+                     self.base + "/%2e%2e/a.md", self.base + "-other/a.md"):
+            self.sdk.list.return_value = [{"path": path}]
+            with self.assertRaises(api.ContextReadError):
+                await self.collect(True)
+        self.sdk.read.assert_not_awaited()
+
+    async def test_failed_sdk_read_never_launches_simulation_or_exposes_details(self):
+        self.storage.sdk_available = True
+        self.sdk.list.return_value = [{"path": self.base + "/a.md"}]
+        self.sdk.read.side_effect = PermissionError("private")
+        with (
+            patch.object(api.OpenVikingClient, "for_user", return_value=self.storage),
+            patch.object(api, "supabase_client") as db,
+            patch.object(api, "MiroFishClient", return_value=AsyncMock()) as client,
+            self.assertLogs(api.logger, level="ERROR") as logs,
+        ):
+            await api._run_pipeline("job", "user", "alice", self.request)
+            client.return_value.generate_ontology.assert_not_awaited()
+            update = db.update_simulation.call_args.kwargs
+            self.assertEqual(update["status"], "failed")
+            self.assertEqual(update["error"], "Could not read prediction context")
+            self.assertNotIn("private", str(logs.output))
+
+    async def test_sdk_listing_failure_does_not_fall_back_to_local(self):
+        (self.folder / "a.md").write_text("Deadline Friday", encoding="utf-8")
+        self.sdk.list.side_effect = TimeoutError()
+        with self.assertRaises(api.ContextReadError):
+            await self.collect(True)
+
+    async def test_wrong_namespace_and_empty_filters_make_no_sdk_calls(self):
+        self.request.context_filters = []
+        self.assertIn("No connected personal data", await self.collect(True))
+        self.storage.ov_user_id = "bob"
+        with self.assertRaises(api.ContextReadError):
+            await self.collect(True)
+        self.sdk.list.assert_not_awaited()
+        self.sdk.read.assert_not_awaited()
