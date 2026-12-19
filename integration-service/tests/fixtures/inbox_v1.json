@@ -1,0 +1,118 @@
+{
+  "documents": {
+    "emails/000.md": "Juniper admissions confirms receipt of your transcript on Thursday.",
+    "emails/001.md": "Your faculty adviser must sign the internship credit form before submission.",
+    "emails/002.md": "Internship credit information session: learn how to get started.",
+    "emails/003.md": "Juniper assessment preparation workshop registration closes tomorrow.",
+    "emails/004.md": "Oak hiring team: candidates will hear back within five business days.",
+    "emails/005.md": "Elm confirms your summer placement will start June 7.",
+    "emails/006.md": "Oak panel preparation: bring examples of feedback from a team project.",
+    "emails/007.md": "Maple technical screen confirmed for 2 PM Pacific on Monday.",
+    "emails/008.md": "To reschedule your Oak panel, reply with three alternate time slots.",
+    "emails/009.md": "Birch interview practice group meets Friday to compare technical screen notes.",
+    "emails/010.md": "For Cedar relocation expenses contact the mobility desk, attention Lee.",
+    "emails/011.md": "Cedar relocation webinar: how to choose housing and budget for your move.",
+    "emails/012.md": "Elm start date survey: tell us which summer dates you prefer.",
+    "emails/013.md": "Elm orientation will take place online. A video invitation follows.",
+    "emails/014.md": "Residence office: cancellations before December 20 qualify for a full refund.",
+    "emails/015.md": "Campus housing deposit due January 3. The payment reserves your room.",
+    "emails/016.md": "Fall housing newsletter: room reservation and deposit reminders coming soon.",
+    "emails/017.md": "Juniper online assessment link expires 72 hours after delivery.",
+    "emails/018.md": "Acorn extension request received. Your deadline remains unchanged pending review.",
+    "emails/019.md": "Upload proof of enrollment under Documents in the student portal.",
+    "emails/020.md": "Birch travel policy: airfare reimbursement is capped at $450 per visit.",
+    "emails/021.md": "Cedar compensation addendum: your signing bonus will be $4,000.",
+    "emails/022.md": "Birch onsite interview directions: go to room 310 in Park Hall.",
+    "emails/023.md": "Acorn recruiting approved your extension. The new deadline is December 18.",
+    "emails/024.md": "Maple coding round instructions: use Python or Java for the exercise.",
+    "emails/025.md": "Maple orientation invitation for new hires. Attendance is mandatory.",
+    "emails/026.md": "Maple offer deadline reminder for last year's internships. Archive only.",
+    "emails/027.md": "Birch expense report: attach itemized receipts for all meals over $20.",
+    "emails/028.md": "Travel office: reimbursement policy training covers meals and airfare.",
+    "emails/029.md": "Campus career fair: Birch, Acorn and Cedar will share interview tips.",
+    "emails/030.md": "Birch expects to share your final interview result on December 16.",
+    "emails/031.md": "Acorn offer letter: please accept by December 14 at 5 PM Eastern."
+  },
+  "questions": [
+    {
+      "query": "When does the Acorn offer expire?",
+      "expected": "emails/031.md"
+    },
+    {
+      "query": "Did Acorn approve my deadline extension?",
+      "expected": "emails/023.md"
+    },
+    {
+      "query": "When will Birch share the interview result?",
+      "expected": "emails/030.md"
+    },
+    {
+      "query": "Where is the Birch onsite interview?",
+      "expected": "emails/022.md"
+    },
+    {
+      "query": "Who handles Cedar relocation expenses?",
+      "expected": "emails/010.md"
+    },
+    {
+      "query": "How much is the Cedar signing bonus?",
+      "expected": "emails/021.md"
+    },
+    {
+      "query": "What time does the Maple technical screen start?",
+      "expected": "emails/007.md"
+    },
+    {
+      "query": "Which language can I use for the Maple coding round?",
+      "expected": "emails/024.md"
+    },
+    {
+      "query": "How long do I have to complete the Juniper assessment?",
+      "expected": "emails/017.md"
+    },
+    {
+      "query": "Did Juniper receive my transcript?",
+      "expected": "emails/000.md"
+    },
+    {
+      "query": "When is the housing deposit due?",
+      "expected": "emails/015.md"
+    },
+    {
+      "query": "Can I get my room reservation money back?",
+      "expected": "emails/014.md"
+    },
+    {
+      "query": "Who can sign my internship credit form?",
+      "expected": "emails/001.md"
+    },
+    {
+      "query": "Where do I upload proof of enrollment?",
+      "expected": "emails/019.md"
+    },
+    {
+      "query": "Has Elm confirmed a summer start date?",
+      "expected": "emails/005.md"
+    },
+    {
+      "query": "Is the Elm orientation remote?",
+      "expected": "emails/013.md"
+    },
+    {
+      "query": "What is the maximum airfare reimbursement for Birch?",
+      "expected": "emails/020.md"
+    },
+    {
+      "query": "Which receipts does Birch need for meals?",
+      "expected": "emails/027.md"
+    },
+    {
+      "query": "How do I reschedule the Oak panel?",
+      "expected": "emails/008.md"
+    },
+    {
+      "query": "When should I expect feedback from Oak?",
+      "expected": "emails/004.md"
+    }
+  ]
+}
