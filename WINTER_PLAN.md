@@ -15,7 +15,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 16 — Rank before truncating in the prediction path. Test the real collector with 16 files and both relevance settings.
 - [x] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
 - [x] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
-- [ ] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
+- [x] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
 - [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
 
 ## Week 2 | Make runs reliable
@@ -104,3 +104,16 @@ tests, and the context mutation check passed. Local runs used a Supabase
 import stub. Live SDK compatibility remains unverified. IDs identify the
 selected storage path, so differently named copies can have different IDs.
 Next, freeze 20 labeled questions and compare top-five hits with filename order.
+
+**Dec 19** — Froze 20 distinct questions with one labeled message each in a
+shared 32-message synthetic inbox. Twelve additional distractors include a
+pending extension and an archived deadline. On identical inputs, filename
+order placed the labeled source in the first five for 3/20 questions (15%).
+Lexical ranking did so for 19/20 (95%). The refund paraphrase in question 12
+missed. The real local collector matched all 40 ordered top-five lists.
+Reversing input order produced identical results. All 35 offline tests passed
+with a local Supabase import stub, including 26 context tests. Both context
+and full-suite mutation checks passed. From `integration-service`, run
+`python -m scripts.retrieval_benchmark`. This development set measures source
+retrieval, not answer correctness. Next, publish miss analysis and timings
+and measure cross-user leakage on the same cases.
