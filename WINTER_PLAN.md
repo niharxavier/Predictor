@@ -16,7 +16,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 17 — Enforce the total text budget and deduplicate across sources. Test a long document with evidence near its end.
 - [x] Dec 18 — Preserve source IDs and distinguish missing evidence from a failed read. Test both storage adapters with fakes.
 - [x] Dec 19 — Freeze 20 labeled questions with distractors. Compare top-five hits against filename order on identical inputs.
-- [ ] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
+- [x] Dec 20 — Publish misses and retrieval timings. Target at least 18/20 hits and zero cross-user results. Add a repeatable test command.
 
 ## Week 2 | Make runs reliable
 
@@ -117,3 +117,32 @@ and full-suite mutation checks passed. From `integration-service`, run
 `python -m scripts.retrieval_benchmark`. This development set measures source
 retrieval, not answer correctness. Next, publish miss analysis and timings
 and measure cross-user leakage on the same cases.
+
+**Dec 20 — Week 1 retrieval results** — From `integration-service` with backend
+dependencies installed, run `python scripts/run_tests.py benchmark`. The
+offline test prints missed question numbers and fails on foreign evidence,
+selection mismatches or fewer than 18 ranked hits. Both modes used the
+unchanged [32-message fixture](integration-service/tests/fixtures/inbox_v1.json).
+
+| Local collector | Top-five hits | Missed questions | Median | p95 |
+| --- | ---: | --- | ---: | ---: |
+| Filename order | 3/20 | 1–9, 11–12, 14–19 | 0.711 ms | 1.001 ms |
+| Lexical ranking | 19/20 | 12 | 1.336 ms | 1.735 ms |
+
+Question 12 asks for “room reservation money back”. The cancellation policy
+in `emails/014.md` says “full refund” and shares no scored terms with the
+question. The housing newsletter matched “room reservation” and ranked first.
+Filename order always returned IDs 000–004. No labels or ranking rules changed.
+
+Two temporary users had identical filenames and distinct body markers.
+After one warm-up pass, ten passes over 20 questions and both users yielded
+400 timed calls per mode. All 8,000 timed excerpts matched the requested
+owner and source, with zero foreign results. A negative control detected a
+foreign sixth excerpt. Hits count unique questions, not repeated calls.
+Timings cover local file discovery, reading, selection and formatting on
+Python 3.12.16, excluding setup and validation. The p95 uses nearest rank.
+These warm-cache measurements exclude the live SDK and model inference.
+
+All 37 offline tests passed, including 28 context tests. Both regression
+detection checks passed. Local testing used a Supabase import stub.
+Next, prevent failed, stopped and timed-out simulations from reporting success.
