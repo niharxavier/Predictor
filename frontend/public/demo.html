@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictor · Offer deadline demo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4f8;color:#172946;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1080px,94%);margin:24px auto}
+header,.line,.dates{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:24px}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.8px}
+.brand:before{content:"↗";background:#284ac6;color:white;padding:1px 8px;border-radius:9px;margin-right:9px}
+small,.label{font-size:12px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase}
+small{color:#586882}
+h1{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-1.2px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns: minmax(300px, 36%) 1fr;gap:18px}
+section{border-radius:18px;background:white;padding:22px;border:1px solid #dce2ee}
+h2{font-size:18px;margin:0}
+p{margin:5px 0 0;color:#465877;font-size:15px}
+.source,.option{border-top:1px solid #e4e8f1;margin-top:15px;padding-top:15px}
+.source b,.label{color:#3054c9}
+.source b{font-size:14px}
+.hero{background:#152749;color:white;padding:22px;border-radius:18px}
+.hero .label{color:#aebfff}
+strong{display:block;font-size:clamp(22px,2.5vw,30px);letter-spacing:-.6px;margin:4px 0}
+.hero p{color:#dce6ff}
+.dates{margin-top:20px;gap:4px}
+.day{flex:1;text-align:center;font-size:13px;padding:8px 0;background:#2b4066;border-radius:6px}
+.day.cut{background:#ffcd88;color:#462b00;font-weight:800}
+.day.result{box-shadow:inset 0 0 0 2px #7fe9dc}
+.legend{display:flex;gap:20px;margin-top:10px;font-size:13px;flex-wrap:wrap}
+.legend span:first-child{color:#ffcd88}
+.legend span:last-child{color:#7fe9dc}
+.options{margin-top:16px}
+.badge{font-size:13px;font-weight:650;background:#e3f6ed;color:#11634b;padding:3px 10px;border-radius:20px}
+.warn{background:#fff0d7;color:#854800}
+.controls{margin-top:16px}
+button{cursor:pointer;font:inherit;font-size:14px;color:#284ac6;background:none;border:0;padding:5px}
+input{accent-color:#284ac6;cursor:pointer}
+input[type=range]{width:100%;margin:14px 0}
+output{font-weight:700;color:#284ac6}
+label{cursor:pointer;font-size:15px}
+footer{margin:14px 0;color:#536480;font-size:13px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}section,.hero{padding:16px}header small{font-size:10px}.day{font-size:11px}.line{flex-wrap:wrap}.legend{gap:10px}}
+</style>
+<main>
+<header><div class="brand">Predictor</div><small>Offline demo · Synthetic data</small></header>
+<h1>Can I wait for my interview result before my offer expires?</h1>
+<div class="grid">
+<div>
+<section>
+<h2>Evidence</h2>
+<div class="source"><b>01 &nbsp; Offer letter · Northstar</b><p>“Please respond by December 14 at 5 PM ET.”</p></div>
+<div class="source"><b>02 &nbsp; Calendar · Orbit</b><p>“Final interview · December 11, 10 AM ET.”</p></div>
+<div class="source"><b>03 &nbsp; Email · Orbit recruiting</b><p>“We expect to share a decision on December 16, though reviews may take longer.”</p></div>
+</section>
+<section class="controls">
+<div class="line"><h2>What if?</h2><button id="reset">Reset</button></div>
+<div class="line"><label for="date">Proposed deadline</label><output for="date" id="value"></output></div>
+<input type="range" min="14" max="19" value="18" id="date" step="1">
+<label><input type="checkbox" id="approved"> Assume written approval</label>
+<p id="note"></p>
+</section>
+</div>
+<div aria-live="polite">
+<div class="hero">
+<div class="label">December 2026 &nbsp; / &nbsp; Timing</div>
+<strong id="headline"></strong>
+<p id="detail"></p>
+<div class="dates" aria-hidden="true"></div>
+<div class="legend"><span id="expiry"></span><span>□ Expected result · Dec 16</span></div>
+</div>
+<section class="options">
+<h2>Compare your options</h2>
+<div class="option"><div class="line"><b>Accept now</b><span class="badge">Available</span></div><p>You keep Northstar’s offer before knowing Orbit’s result.</p></div>
+<div class="option"><div class="line"><b>Wait for Orbit</b><span id="wait" class="badge"></span></div><p id="risk"></p></div>
+<div class="option"><div class="line"><b>Request an extension</b><span id="request" class="badge"></span></div><p id="action"></p></div>
+</section>
+</div>
+</div>
+<footer>As of Dec 12, 2026 · Calendar days in Eastern time · Only the proposed deadline and approval are hypothetical inputs. No messages are sent.</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const date = byId('date'), approved = byId('approved');
+const original = 14, expected = 16;
+function render() {
+  const proposed = Number(date.value);
+  const extended = approved.checked && proposed > original;
+  const deadline = extended ? proposed : original;
+  const gap = deadline - expected;
+  const days = Math.abs(gap) === 1 ? '1 day' : Math.abs(gap) + ' days';
+  byId('value').textContent = 'Dec ' + proposed;
+  byId('note').textContent = extended ? 'Using the assumed extension to Dec ' + deadline + ' at 5 PM ET.'
+    : proposed === original ? 'This is the original deadline.' : 'Without approval, Dec 14 still applies.';
+  byId('headline').textContent = gap < 0 ? 'Offer expires ' + days + ' too early'
+    : gap === 0 ? 'Same day, unknown order' : days + ' to spare if Orbit is on time';
+  byId('detail').textContent = 'Northstar closes Dec ' + deadline + ' at 5 PM ET. Orbit’s estimate could slip.';
+  byId('expiry').textContent = '■ Offer deadline · Dec ' + deadline;
+  const timeline = document.querySelector('.dates');
+  timeline.replaceChildren();
+  for (let d = 11; d <= 19; d++) {
+    const cell = document.createElement('span');
+    cell.className = 'day' + (d === deadline ? ' cut' : '') + (d === expected ? ' result' : '');
+    cell.textContent = d;
+    timeline.append(cell);
+  }
+  byId('wait').textContent = gap < 0 ? 'Too late as planned' : gap === 0 ? 'Uncertain' : 'Possible';
+  byId('wait').classList.toggle('warn', gap <= 0);
+  byId('risk').textContent = gap < 0 ? 'Waiting until Dec 16 would put the Northstar offer at risk.'
+    : gap === 0 ? 'Orbit hasn’t promised a result before the 5 PM cutoff.'
+    : 'Set a fallback decision time before the cutoff in case Orbit is late.';
+  byId('request').textContent = gap > 0 ? 'Covered' : extended ? 'More time needed' : 'Open';
+  byId('action').textContent = gap > 0 ? 'The assumed extension already covers the expected result date.'
+    : 'Ask Northstar for Dec ' + Math.max(17, proposed) + ' or later. Rely on it only after written approval.';
+}
+date.addEventListener('input', render);
+approved.addEventListener('change', render);
+byId('reset').onclick = () => { date.value = '18'; approved.checked = false; render(); };
+render();
+</script>
+</html>

@@ -1,40 +1,59 @@
-# Life Predictor
+# Predictor
 
-A multi-tenant, AI-powered "what if" simulator. A user signs in, optionally connects personal data sources, and asks a question like *"What happens if I practice coding 2 hours a day for 6 months?"*. The system builds a knowledge graph from the relevant context, spins up a swarm of LLM agents that role-play the scenario as a social simulation, and produces a structured prediction report.
+Predictor explores “what if” questions using evidence from your email, calendar and files. The current app builds a knowledge graph and runs a multi-agent simulation. The winter build adds a faster path for questions that can be answered with dates and rules.
 
-> **Status:** the end-to-end prediction pipeline (context → graph → multi-agent simulation → report) is working. Multi-tenant auth (Supabase + per-user OpenViking isolation) is wired through the backend and frontend. Personal-data ingestion connectors exist but their per-user token plumbing is still in progress — see [Current status & limitations](#current-status--limitations).
+## Try the offer deadline demo
+
+**Can I wait for my interview result before my offer expires?** Northstar needs an answer by Dec 14. Orbit expects to respond on Dec 16. What changes if Northstar gives you more time?
+
+![Predictor compares accepting, waiting and asking for more time. The offer expires two days early, then on the estimated result date, then two days later.](docs/offer-demo.gif)
+
+**[Open the demo file](frontend/public/demo.html)** on GitHub and select **Download raw file**, then open it in your browser. From a clone, open `frontend/public/demo.html` directly. With the frontend running, visit [/demo.html](http://localhost:3000/demo.html).
+
+1. Move the proposed deadline. Until Northstar approves it, Dec 14 still applies.
+2. Check **Assume written approval** and try Dec 16. The result could arrive after the 5 PM cutoff.
+3. Move to Dec 18. Waiting now leaves two calendar days if Orbit responds on time.
+
+The preview uses synthetic documents and local date comparisons. It runs offline without credentials, model calls or access to your accounts. The full app still uses the simulation pipeline below.
+
+## Target architecture
+
+The goal is to reuse evidence across questions and choose the simplest method that fits each decision. Changing a deadline should update only the options that depend on it.
+
+```mermaid
+flowchart TD
+    A["Gmail, Calendar and Drive"] --> B["Per-user document store"]
+    B --> C["Extract dated facts from changed documents"]
+    C --> D["Facts with source IDs and validity dates"]
+    Q["Question or edited assumption"] --> E["Rank relevant evidence for this user"]
+    D --> E
+    E --> F{"Enough reliable evidence?"}
+    F -->|No| G["Show missing or conflicting facts"]
+    F -->|Yes| H{"What determines the outcome?"}
+    H -->|Dates and constraints| I["Compare options with rules"]
+    H -->|People and interactions| J["Run a checkpointed simulation"]
+    J -->|Completed| K["Report with sources and assumptions"]
+    J -->|Failed or stopped| L["Show status and recovery options"]
+    I --> K
+```
+
+## Winter build progress
+
+**8 of 30 tasks complete** · Dec 21, 2026 · [Daily checklist and test results](WINTER_PLAN.md)
+
+| Milestone | Verified tasks | Status |
+| --- | ---: | --- |
+| Find relevant evidence | 7 / 7 | Complete · ranked retrieval found a labeled source in the top five for 19 of 20 questions, up from 3 of 20 |
+| Make runs reliable | 1 / 7 | In progress · failed, stopped and timed-out simulations no longer produce success reports |
+| Reuse facts across questions | 0 / 7 | Planned · track revisions, conflicts and invalidation |
+| Compare options | 0 / 7 | Offline prototype above · backend and frontend integration pending |
+| Final review | 0 / 2 | Planned · clean run and published evaluation |
+
+The tracker counts checked tasks in the winter plan. The retrieval benchmark measures source selection on a synthetic inbox. It does not measure forecast accuracy.
 
 ## How it works
 
-```
-            Browser (Supabase Google login)
-                       │
-                       ▼
-        ┌──────────────────────────────────┐
-        │  Next.js frontend  (port 3000)    │
-        │  4 tabs: Ask · Voice · Data · Sims │
-        └──────────────────────────────────┘
-                       │  /backend/*  (Next rewrite → internal URL)
-                       ▼
-        ┌──────────────────────────────────┐
-        │ integration-service  FastAPI :8000 │
-        │ • Verifies Supabase JWT (JWKS)     │
-        │ • Per-user OpenViking key          │
-        │ • Orchestrates the pipeline        │
-        └──────────────────────────────────┘
-            │              │              │
-            ▼              ▼              ▼
-   ┌───────────────┐ ┌───────────┐ ┌──────────────┐
-   │  OpenViking   │ │ MiroFish  │ │   Supabase   │
-   │  :1933 /:1833 │ │  Flask    │ │  Postgres +  │
-   │  context DB   │ │  :5001    │ │  Auth (RLS)  │
-   │  (per-user)   │ │  sim +    │ │  users/keys/ │
-   │               │ │  report   │ │  sims/tokens │
-   └───────────────┘ └───────────┘ └──────────────┘
-                          │
-                          ▼
-                 LLM (OpenAI-compatible) + Whisper
-```
+Today, the Next.js frontend sends authenticated requests to FastAPI. The service verifies the Supabase session, retrieves the user's context from OpenViking and runs MiroFish. Supabase stores run status and reports.
 
 ### The prediction pipeline
 
