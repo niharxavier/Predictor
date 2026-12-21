@@ -20,7 +20,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 ## Week 2 | Make runs reliable
 
-- [ ] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
+- [x] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
 - [ ] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
 - [ ] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
 - [ ] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
@@ -146,3 +146,15 @@ These warm-cache measurements exclude the live SDK and model inference.
 All 37 offline tests passed, including 28 context tests. Both regression
 detection checks passed. Local testing used a Supabase import stub.
 Next, prevent failed, stopped and timed-out simulations from reporting success.
+
+**Dec 21 — Simulation outcomes** — The worker now requires a successful
+status response with the requested simulation ID and a completed runner.
+Polling starts immediately and ends after at most 120 attempts or 600 seconds.
+In 11 mocked worker tests, both completed runs generated one report each,
+including completion on poll 120. The other nine cases generated zero reports
+and persisted failure. They covered failed and stopped runs, exhausted polls,
+persistent transport errors, a stalled request, and four invalid status responses.
+Cleanup ran once per case. All 48 offline tests passed on Python 3.12.16 using
+a local Supabase import stub. The full-suite mutation check also passed.
+The stalled request used an accelerated deadline. Live MiroFish was not run.
+Next, validate platform and round settings and verify the outbound payload.
