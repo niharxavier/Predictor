@@ -101,7 +101,10 @@ class ContextScope(unittest.TestCase):
                 patch.object(api.asyncio, "sleep", new_callable=AsyncMock),
             ):
                 worker = client.return_value
-                worker.get_run_status.return_value = {"data": {"runner_status": "completed"}}
+                worker.create_simulation.return_value = "sim"
+                worker.get_run_status.return_value = {
+                    "success": True, "data": {"simulation_id": "sim", "runner_status": "completed"}
+                }
                 request = api.PredictionRequest(query=query, context_filters=["emails"])
                 if not relevant:
                     request.use_relevant_context_only = False

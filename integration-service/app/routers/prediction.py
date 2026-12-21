@@ -20,6 +20,7 @@ from typing import List, Literal, Optional, get_args
 
 from urllib.parse import quote
 
+import httpx
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
@@ -230,6 +231,40 @@ Simulate likely consequences, second-order effects, risks, and practical recomme
     return "".join(parts)
 
 
+_RUN_TIMEOUT_SECONDS = 600
+_MAX_STATUS_POLLS = 120
+
+
+async def _wait_for_completion(mf: MiroFishClient, sim_id: str) -> None:
+    """Permit reporting only after the requested runner confirms completion."""
+    try:
+        # Bound elapsed time as well as attempts, including stalled HTTP requests.
+        async with asyncio.timeout(_RUN_TIMEOUT_SECONDS):
+            for attempt in range(_MAX_STATUS_POLLS):
+                if attempt:
+                    await asyncio.sleep(5)
+                try:
+                    response = await mf.get_run_status(sim_id)
+                except httpx.RequestError:
+                    continue
+
+                if not isinstance(response, dict) or response.get("success") is not True:
+                    raise RuntimeError("Invalid simulation status")
+                data = response.get("data")
+                if not isinstance(data, dict) or data.get("simulation_id") != sim_id:
+                    raise RuntimeError("Invalid simulation status")
+                state = data.get("runner_status")
+                if state == "completed":
+                    return
+                if state in ("failed", "stopped"):
+                    raise RuntimeError(f"Simulation {state}")
+                if state not in ("idle", "starting", "running", "paused", "stopping"):
+                    raise RuntimeError("Invalid simulation status")
+    except TimeoutError:
+        raise TimeoutError("Simulation timed out") from None
+    raise TimeoutError("Simulation timed out")
+
+
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
     """Full MiroFish pipeline executed in the background for one user."""
     mf = MiroFishClient()
@@ -257,17 +292,7 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
         await mf.prepare_simulation(sim_id)
         await mf.start_simulation(sim_id)
 
-        # Poll until the simulation process finishes.
-        for _ in range(120):
-            await asyncio.sleep(5)
-            try:
-                run_status = await mf.get_run_status(sim_id)
-                rs = run_status.get("data", {}).get("runner_status", "")
-                if rs in ("completed", "stopped", "failed"):
-                    break
-            except Exception:
-                pass
-
+        await _wait_for_completion(mf, sim_id)
         report_id = await mf.generate_report(sim_id)
         report_data = await mf.get_report(report_id)
 
