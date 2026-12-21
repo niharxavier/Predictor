@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
     "all": ["test_*.py"],
     "forecast": ["test_forecasts.py"],
-    "context": ["test_context_scope.py", "test_retrieval.py"],
+    "context": ["test_context_scope.py", "test_retrieval.py", "test_retrieval_audit.py"],
+    "benchmark": ["test_retrieval_audit.py"],
 }
 
 
