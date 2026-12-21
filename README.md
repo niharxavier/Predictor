@@ -1,20 +1,16 @@
 # Predictor
 
-Predictor explores “what if” questions using evidence from your email, calendar and files. The current app builds a knowledge graph and runs a multi-agent simulation. The winter build adds a faster path for questions that can be answered with dates and rules.
+Ask a question about your life. Predictor uses relevant details from your email, calendar and files to explore what could happen next.
 
-## Try the offer deadline demo
+## Try the interactive demo
 
-**Can I wait for my interview result before my offer expires?** Northstar needs an answer by Dec 14. Orbit expects to respond on Dec 16. What changes if Northstar gives you more time?
+![Predictor explores a new commute, adjusts a Lisbon savings plan, estimates study time and checks whether a running club fits around Friday dinner.](docs/predictor-demo.gif)
 
-![Predictor compares accepting, waiting and asking for more time. The offer expires two days early, then on the estimated result date, then two days later.](docs/offer-demo.gif)
+**[Open the demo file](frontend/public/demo.html)** and select **Download raw file** on GitHub, or open `frontend/public/demo.html` from a clone. With the frontend running, visit [localhost:3000/demo.html](http://localhost:3000/demo.html).
 
-**[Open the demo file](frontend/public/demo.html)** on GitHub and select **Download raw file**, then open it in your browser. From a clone, open `frontend/public/demo.html` directly. With the frontend running, visit [/demo.html](http://localhost:3000/demo.html).
-
-1. Move the proposed deadline. Until Northstar approves it, Dec 14 still applies.
-2. Check **Assume written approval** and try Dec 16. The result could arrive after the 5 PM cutoff.
-3. Move to Dec 18. Waiting now leaves two calendar days if Orbit responds on time.
-
-The preview uses synthetic documents and local date comparisons. It runs offline without credentials, model calls or access to your accounts. The full app still uses the simulation pipeline below.
+- **Explore a sample.** Pick Career, Travel, Learning or Social life. Read the fictional evidence, then change an assumption. For example, raising the Lisbon deposit from $175 to $250 a month turns a $200 shortfall into a $100 buffer.
+- **Ask your own question.** Type any question. Offline, compare two choices by rating them against two priorities. Move the slider to see when the preferred option changes. The scores come from your ratings.
+- **Run a prediction.** In the running app, select **Review this question in the full simulator**. Sign in if needed, review the draft and submit it. Only the question carries over. The offline demo makes no model calls.
 
 ## Target architecture
 

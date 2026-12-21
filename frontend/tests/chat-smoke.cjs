@@ -47,24 +47,29 @@ function exercise(failure) {
       if (JSON.parse(options.body).query !== "Can I wait?") throw Error("Wrong query");
       return Response.json({ simulation_id: "demo", message: "Started", estimated_time_seconds: 5 });
     }
-    if (route.endsWith("/status")) return Response.json({
-      status: failure ? "failed" : "completed", message: failure ? answer : ""
-    });
+    if (route.endsWith("/status")) {
+      document.body.dataset.loading = String(document.querySelector("input").disabled &&
+        document.body.innerText.includes("Running simulation"));
+      return Response.json({
+        status: failure ? "failed" : "completed", message: failure ? answer : ""
+      });
+    }
     return Response.json({ report: { summary: answer } });
   };
+  if (!failure) sessionStorage.setItem("predictor-demo-question", "Should I move?");
   ReactDOM.createRoot(document.querySelector("main")).render(
     React.createElement(deps["@/components/ChatInterface"].default)
   );
   setTimeout(() => {
     const input = document.querySelector("input");
+    if (input.value !== (failure ? "" : "Should I move?") ||
+        sessionStorage.getItem("predictor-demo-question") !== null || events.length) {
+      throw Error("Expected a one-use draft with no automatic submission");
+    }
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Can I wait?");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     setTimeout(() => document.querySelector("button").click(), 50);
   }, 200);
-  setTimeout(() => {
-    document.body.dataset.loading = String(document.querySelector("input").disabled &&
-      document.body.innerText.includes("Running simulation"));
-  }, 1000);
   setTimeout(() => {
     const expected = [["POST", "/api/predict"], ["GET", "/api/predict/demo/status"]];
     if (!failure) expected.push(["GET", "/api/predict/demo/results"]);
