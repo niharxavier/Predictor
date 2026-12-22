@@ -22,7 +22,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.security import AuthedUser, require_user
 from app.services import supabase_client
@@ -88,8 +88,8 @@ def _markdown_files(folder: Path):
 class PredictionRequest(BaseModel):
     query: str
     context_filters: Optional[List[ContextSource]] = None
-    simulation_rounds: int = 10
-    platform: str = "reddit"
+    simulation_rounds: int = Field(default=10, strict=True, gt=0)
+    platform: Literal["reddit", "twitter", "parallel"] = "reddit"
     use_relevant_context_only: bool = True
 
 
@@ -290,7 +290,9 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
         )
 
         await mf.prepare_simulation(sim_id)
-        await mf.start_simulation(sim_id)
+        await mf.start_simulation(
+            sim_id, platform=request.platform, max_rounds=request.simulation_rounds
+        )
 
         await _wait_for_completion(mf, sim_id)
         report_id = await mf.generate_report(sim_id)

@@ -129,14 +129,14 @@ class MiroFishClient:
     # ------------------------------------------------------------------
     # Step 5 – start simulation
     # ------------------------------------------------------------------
-    async def start_simulation(self, simulation_id: str) -> None:
+    async def start_simulation(self, simulation_id: str, *, platform: str, max_rounds: int) -> None:
         """
         POST /api/simulation/start
         """
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             r = await client.post(
                 f"{self.base_url}/api/simulation/start",
-                json={"simulation_id": simulation_id, "platform": "reddit", "max_rounds": 10},
+                json={"simulation_id": simulation_id, "platform": platform, "max_rounds": max_rounds},
             )
             if r.is_error:
                 raise RuntimeError(f"Simulation start HTTP {r.status_code}: {r.text}")

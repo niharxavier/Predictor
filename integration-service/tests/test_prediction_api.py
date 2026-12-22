@@ -34,6 +34,23 @@ class PredictionAPI(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code, 404)
             self.db.get_simulation.assert_called_with("foreign", "alice")
 
+    async def test_invalid_run_settings_never_enqueue(self):
+        self.db.get_openviking_key.return_value = {"ov_user_id": "scope"}
+        self.db.insert_simulation.return_value = {"id": "job"}
+        with patch.object(api, "_run_pipeline", new_callable=AsyncMock) as run:
+            for field, values in (
+                ("platform", ["unknown", "", None, 1]),
+                ("simulation_rounds", [0, -1, 1.5, 2.0, True, "10", None]),
+            ):
+                for value in values:
+                    with self.subTest(field=field, value=value):
+                        response = await self.client.post(
+                            "http://test/api/predict", json={"query": "Deadline?", field: value}
+                        )
+                        self.assertEqual(response.status_code, 422)
+            self.db.insert_simulation.assert_not_called()
+            run.assert_not_called()
+
     async def test_create_job(self):
         self.db.get_openviking_key.return_value = {"ov_user_id": "scope"}
         self.db.insert_simulation.return_value = {"id": "job"}

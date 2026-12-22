@@ -1,11 +1,13 @@
 """Run the real prediction worker against synthetic runner responses."""
 import asyncio
+import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
 import httpx
 
 from app.routers import prediction as api
+from app.services.mirofish_client import MiroFishClient
 
 
 def status(state):
@@ -40,6 +42,33 @@ class PipelineOutcomes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(updates[0]["status"], "failed")
         self.assertEqual(updates[0]["error"], reason)
         self.assertNotIn("result", updates[0])
+
+    async def test_start_payload(self):
+        # Keep the real start client and capture its serialized HTTP request.
+        self.worker.start_simulation.side_effect = MiroFishClient("http://runner").start_simulation
+        self.worker.get_run_status.return_value = status("completed")
+        sent = []
+
+        def capture(request):
+            sent.append((request.method, str(request.url), json.loads(request.content)))
+            return httpx.Response(200, json={"success": True})
+
+        for settings, platform, rounds in (
+            ({}, "reddit", 10),
+            ({"platform": "reddit", "simulation_rounds": 50}, "reddit", 50),
+            ({"platform": "twitter", "simulation_rounds": 1}, "twitter", 1),
+            ({"platform": "parallel", "simulation_rounds": 7}, "parallel", 7),
+        ):
+            with self.subTest(settings=settings):
+                sent.clear()
+                client = httpx.AsyncClient(transport=httpx.MockTransport(capture))
+                with patch.object(httpx, "AsyncClient", return_value=client):
+                    request = api.PredictionRequest(query="Deadline?", **settings)
+                    await api._run_pipeline("job", "user", "scope", request)
+                self.assertEqual(sent, [
+                    ("POST", "http://runner/api/simulation/start",
+                     {"simulation_id": "sim", "platform": platform, "max_rounds": rounds})
+                ])
 
     async def test_only_completion_generates_one_report(self):
         self.worker.get_run_status.side_effect = [
