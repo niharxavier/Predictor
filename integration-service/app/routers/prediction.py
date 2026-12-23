@@ -9,6 +9,8 @@ OpenViking namespace.
 """
 
 import asyncio
+from contextlib import contextmanager, suppress
+from time import perf_counter_ns
 from hashlib import sha256
 from itertools import islice
 import logging
@@ -265,65 +267,105 @@ async def _wait_for_completion(mf: MiroFishClient, sim_id: str) -> None:
     raise TimeoutError("Simulation timed out")
 
 
+def _safe_failure(exc: BaseException) -> str:
+    # Upstream errors can echo the prompt, source text or a whole response.
+    if isinstance(exc, ContextReadError):
+        return "Could not read prediction context"
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
+        return "Simulation timed out"
+    if isinstance(exc, httpx.HTTPError):
+        return "Simulation service request failed"
+    if isinstance(exc, RuntimeError) and exc.args in (
+        ("Simulation failed",), ("Simulation stopped",), ("Invalid simulation status",),
+    ):
+        return exc.args[0]
+    return "Prediction stage failed"
+
+
+@contextmanager
+def _stage(job_id: str, name: str):
+    """Emit one monotonic duration per attempt, without exception text or tracebacks."""
+    started = perf_counter_ns()
+    outcome, error = "ok", "-"
+    try:
+        yield
+    except asyncio.CancelledError:
+        outcome = "cancelled"
+        raise
+    except Exception as exc:
+        outcome, error = "failed", _safe_failure(exc)
+        raise
+    finally:
+        elapsed = (perf_counter_ns() - started) / 1_000_000
+        logger.log(
+            logging.ERROR if outcome == "failed" else logging.INFO,
+            "prediction job=%s stage=%s outcome=%s duration_ms=%.3f error=%s",
+            job_id, name, outcome, elapsed, error,
+        )
+
+
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
     """Full MiroFish pipeline executed in the background for one user."""
-    mf = MiroFishClient()
     sim_id = None
     try:
-        supabase_client.update_simulation(
-            simulation_id, status="running", updated_at=supabase_client.utcnow_iso()
-        )
+        with _stage(simulation_id, "initialize"):
+            mf = MiroFishClient()
+            supabase_client.update_simulation(
+                simulation_id, status="running", updated_at=supabase_client.utcnow_iso()
+            )
 
-        try:
-            storage = OpenVikingClient.for_user(user_id)
-        except Exception:
-            raise ContextReadError() from None
-        context_text = await _prediction_context(ov_user_id, request, storage)
-
-        project_id = await mf.generate_ontology(context_text, request.query)
-        graph_id = await mf.build_graph(project_id)
-        sim_id = await mf.create_simulation(project_id, graph_id)
-        supabase_client.update_simulation(
-            simulation_id,
-            mirofish_simulation_id=sim_id,
-            updated_at=supabase_client.utcnow_iso(),
-        )
-
-        await mf.prepare_simulation(sim_id)
-        await mf.start_simulation(
-            sim_id, platform=request.platform, max_rounds=request.simulation_rounds
-        )
-
-        await _wait_for_completion(mf, sim_id)
-        report_id = await mf.generate_report(sim_id)
-        report_data = await mf.get_report(report_id)
-
-        supabase_client.update_simulation(
-            simulation_id,
-            status="complete",
-            result=report_data,
-            updated_at=supabase_client.utcnow_iso(),
-        )
-        logger.info(f"[{simulation_id}] pipeline complete, report_id={report_id}")
-
-    except Exception as exc:
-        logger.error(f"[{simulation_id}] pipeline error: {exc}", exc_info=True)
-        supabase_client.update_simulation(
-            simulation_id,
-            status="failed",
-            error=str(exc),
-            updated_at=supabase_client.utcnow_iso(),
-        )
-    finally:
-        # The MiroFish runner stays alive in wait-for-commands mode; stop it so
-        # subprocesses don't pile up. Best-effort — never fail the pipeline here.
-        if sim_id:
+        with _stage(simulation_id, "context"):
             try:
+                storage = OpenVikingClient.for_user(user_id)
+            except Exception:
+                raise ContextReadError() from None
+            context_text = await _prediction_context(ov_user_id, request, storage)
+
+        with _stage(simulation_id, "ontology"):
+            project_id = await mf.generate_ontology(context_text, request.query)
+        with _stage(simulation_id, "graph"):
+            graph_id = await mf.build_graph(project_id)
+        with _stage(simulation_id, "create"):
+            sim_id = await mf.create_simulation(project_id, graph_id)
+            supabase_client.update_simulation(
+                simulation_id,
+                mirofish_simulation_id=sim_id,
+                updated_at=supabase_client.utcnow_iso(),
+            )
+
+        with _stage(simulation_id, "prepare"):
+            await mf.prepare_simulation(sim_id)
+        with _stage(simulation_id, "start"):
+            await mf.start_simulation(
+                sim_id, platform=request.platform, max_rounds=request.simulation_rounds
+            )
+        with _stage(simulation_id, "run"):
+            await _wait_for_completion(mf, sim_id)
+        with _stage(simulation_id, "generate_report"):
+            report_id = await mf.generate_report(sim_id)
+        with _stage(simulation_id, "fetch_report"):
+            report_data = await mf.get_report(report_id)
+
+        with _stage(simulation_id, "complete"):
+            supabase_client.update_simulation(
+                simulation_id,
+                status="complete",
+                result=report_data,
+                updated_at=supabase_client.utcnow_iso(),
+            )
+    except Exception as exc:
+        # A failed database write must not leak a traceback from the detached task.
+        with suppress(Exception), _stage(simulation_id, "persist_failure"):
+            supabase_client.update_simulation(
+                simulation_id,
+                status="failed",
+                error=_safe_failure(exc),
+                updated_at=supabase_client.utcnow_iso(),
+            )
+    finally:
+        if sim_id:
+            with suppress(Exception), _stage(simulation_id, "cleanup"):
                 await mf.stop_simulation(sim_id)
-            except Exception as stop_err:
-                logger.warning(
-                    f"[{simulation_id}] failed to stop MiroFish sim {sim_id}: {stop_err}"
-                )
 
 
 @router.post("", response_model=PredictionResponse)

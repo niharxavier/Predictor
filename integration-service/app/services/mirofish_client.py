@@ -4,13 +4,11 @@ Implements the full MiroFish multi-step API pipeline.
 """
 
 import asyncio
-import logging
 import httpx
 import io
 import os
 from typing import Dict, Any, Optional
 
-logger = logging.getLogger(__name__)
 
 MIROFISH_BASE = "http://localhost:5001"
 TIMEOUT = httpx.Timeout(300.0, connect=10.0)
@@ -50,7 +48,6 @@ class MiroFishClient:
         if not body.get("success"):
             raise RuntimeError(f"Ontology generation failed: {body.get('error')}")
         project_id = body["data"]["project_id"]
-        logger.info(f"Ontology generated, project_id={project_id}")
         return project_id
 
     # ------------------------------------------------------------------
@@ -73,10 +70,8 @@ class MiroFishClient:
         if not body.get("success"):
             raise RuntimeError(f"Graph build start failed: {body.get('error')}")
         task_id = body["data"]["task_id"]
-        logger.info(f"Graph build started, task_id={task_id}")
 
         graph_id = await self._poll_task(task_id, label="graph build")
-        logger.info(f"Graph built, graph_id={graph_id}")
         return graph_id
 
     # ------------------------------------------------------------------
@@ -97,7 +92,6 @@ class MiroFishClient:
         if not body.get("success"):
             raise RuntimeError(f"Simulation create failed: {body.get('error')}")
         sim_id = body["data"]["simulation_id"]
-        logger.info(f"Simulation created, simulation_id={sim_id}")
         return sim_id
 
     # ------------------------------------------------------------------
@@ -119,12 +113,10 @@ class MiroFishClient:
             raise RuntimeError(f"Simulation prepare failed: {body.get('error')}")
         data = body["data"]
         if data.get("already_prepared"):
-            logger.info("Simulation already prepared")
             return
         task_id = data.get("task_id")
         if task_id:
             await self._poll_task(task_id, label="simulation prepare")
-        logger.info(f"Simulation {simulation_id} prepared")
 
     # ------------------------------------------------------------------
     # Step 5 – start simulation
@@ -143,7 +135,6 @@ class MiroFishClient:
             body = r.json()
         if not body.get("success"):
             raise RuntimeError(f"Simulation start failed: {body.get('error')}")
-        logger.info(f"Simulation {simulation_id} started")
 
     # ------------------------------------------------------------------
     # Stop / cleanup
@@ -162,7 +153,6 @@ class MiroFishClient:
             )
             if r.is_error:
                 raise RuntimeError(f"Simulation stop HTTP {r.status_code}: {r.text}")
-        logger.info(f"Simulation {simulation_id} stopped")
 
     # ------------------------------------------------------------------
     # Status & results
@@ -194,7 +184,6 @@ class MiroFishClient:
         task_id = data.get("task_id")
         if task_id and not data.get("already_generated"):
             await self._poll_task(task_id, label="report generate")
-        logger.info(f"Report ready: {report_id}")
         return report_id
 
     async def get_report(self, report_id: str) -> Dict[str, Any]:
@@ -275,9 +264,6 @@ class MiroFishClient:
                 body = r.json()
                 task = body.get("data", {})
                 status = task.get("status", "")
-                progress = task.get("progress", 0)
-                message = task.get("message", "")
-                logger.info(f"[{label}] {status} {progress}% – {message}")
                 if status == "completed":
                     result = task.get("result", {})
                     # graph_id lives inside result for build tasks

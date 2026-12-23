@@ -26,7 +26,6 @@ class PipelineOutcomes(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(api.OpenVikingClient, "for_user"))
         self.enterContext(patch.object(api, "_prediction_context", return_value="synthetic"))
         self.enterContext(patch.object(api.asyncio, "sleep", new_callable=AsyncMock))
-        self.enterContext(patch.object(api.logger, "error"))
 
     async def run_job(self):
         await api._run_pipeline("job", "user", "scope", api.PredictionRequest(query="Deadline?"))
@@ -42,6 +41,69 @@ class PipelineOutcomes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(updates[0]["status"], "failed")
         self.assertEqual(updates[0]["error"], reason)
         self.assertNotIn("result", updates[0])
+
+    async def test_success_stage_timings_omit_inputs_and_report(self):
+        self.worker.get_run_status.return_value = status("completed")
+        self.worker.get_report.return_value = {"summary": "REPORT_BODY"}
+        ticks = range(0, 30_000_000, 1_250_000)
+        with (
+            patch.object(api, "perf_counter_ns", side_effect=ticks),
+            patch.object(api, "_prediction_context", return_value="DOCUMENT_BODY"),
+            self.assertLogs("app", level="INFO") as logs,
+        ):
+            await api._run_pipeline("job", "user", "scope", api.PredictionRequest(query="QUERY_BODY"))
+        stages = ("initialize context ontology graph create prepare start run "
+                  "generate_report fetch_report complete cleanup").split()
+        self.assertEqual([r.getMessage() for r in logs.records], [
+            f"prediction job=job stage={name} outcome=ok duration_ms=1.250 error=-"
+            for name in stages
+        ])
+
+    async def test_failed_task_does_not_log_upstream_text(self):
+        # Exercise the actual poller with a task that echoes its source document.
+        runner = MiroFishClient("http://runner")
+        self.worker.build_graph.side_effect = runner._poll_task
+        self.worker.generate_ontology.return_value = "task"
+        task = {"status": "failed", "message": "DOCUMENT_BODY", "error": "DOCUMENT_BODY"}
+        client = httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"data": task})
+        ))
+        with patch.object(httpx, "AsyncClient", return_value=client), self.assertLogs("app") as logs:
+            await api._run_pipeline("job", "user", "scope", api.PredictionRequest(query="Deadline?"))
+        self.assertNotIn("DOCUMENT_BODY", str(logs.output))
+        self.assertIn("stage=graph outcome=failed", logs.output[-2])
+        self.assertIn("stage=persist_failure outcome=ok", logs.output[-1])
+        self.assertEqual(self.db.update_simulation.call_args.kwargs["error"], "Prediction stage failed")
+        self.worker.create_simulation.assert_not_awaited()
+
+    async def test_cleanup_failure_preserves_success_and_redacts_exception(self):
+        self.worker.get_run_status.return_value = status("completed")
+        self.worker.stop_simulation.side_effect = RuntimeError("DOCUMENT_BODY")
+        with self.assertLogs("app") as logs:
+            updates = await self.run_job()
+        self.assertEqual([u["status"] for u in updates], ["complete"])
+        self.assertIn("stage=cleanup outcome=failed", logs.output[-1])
+        self.assertNotIn("DOCUMENT_BODY", str(logs.output))
+        self.assertIsNone(logs.records[-1].exc_info)
+
+    async def test_failed_error_write_is_recorded_without_traceback(self):
+        self.worker.generate_ontology.side_effect = httpx.ReadTimeout("DOCUMENT_BODY")
+        self.db.update_simulation.side_effect = [None, RuntimeError("DATABASE_BODY")]
+        with self.assertLogs("app", level="ERROR") as logs:
+            await api._run_pipeline("job", "user", "scope", api.PredictionRequest(query="Deadline?"))
+        self.assertEqual(len(logs.records), 2)
+        self.assertIn("stage=ontology outcome=failed", logs.output[0])
+        self.assertIn("error=Simulation timed out", logs.output[0])
+        self.assertIn("stage=persist_failure outcome=failed", logs.output[1])
+        self.assertNotIn("_BODY", str(logs.output))
+
+    async def test_cancelled_run_is_timed_and_still_propagates(self):
+        self.worker.get_run_status.side_effect = asyncio.CancelledError()
+        with self.assertLogs("app") as logs, self.assertRaises(asyncio.CancelledError):
+            await self.run_job()
+        self.assertIn("stage=run outcome=cancelled", logs.output[-2])
+        self.assertIn("stage=cleanup outcome=ok", logs.output[-1])
+        self.worker.generate_report.assert_not_awaited()
 
     async def test_start_payload(self):
         # Keep the real start client and capture its serialized HTTP request.
