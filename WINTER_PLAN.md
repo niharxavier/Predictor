@@ -22,7 +22,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 - [x] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
 - [x] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
-- [ ] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
+- [x] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
 - [ ] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
 - [ ] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
 - [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
@@ -168,3 +168,14 @@ with zero job inserts or worker calls. Rounds must be positive JSON integers.
 All 50 offline tests and the full-suite mutation check passed on Python 3.12.16
 with a local Supabase import stub. No live runner was used. Next, record stage
 timings and errors and verify document bodies stay out of logs.
+
+**Dec 23** — The prediction worker records job ID, stage, outcome, elapsed
+milliseconds and a safe error category. A synthetic success produced 12 ordered
+records, each measuring 1.250 ms on a controlled clock. This checks timing
+arithmetic only. Tests also covered cancellation, a failed task echoing source
+text, cleanup failure and a failed error write. No synthetic body appeared in
+captured application logs. Restoring task message logging in a disposable copy
+failed exactly the upstream text test. All 55 offline tests and the standard
+mutation check passed on Python 3.12.16 with a Supabase import stub. Live
+services and third-party logging were outside this check. Next, define allowed
+job transitions and reject invalid transitions.
