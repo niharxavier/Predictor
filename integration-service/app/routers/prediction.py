@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.security import AuthedUser, require_user
 from app.services import supabase_client
+from app.services.supabase_client import JobConflict
 from app.services.mirofish_client import MiroFishClient
 from app.services.openviking_client import ContextReadError, OpenVikingClient
 from app.services.retrieval import evidence_excerpt, rank_documents
@@ -269,6 +270,8 @@ async def _wait_for_completion(mf: MiroFishClient, sim_id: str) -> None:
 
 def _safe_failure(exc: BaseException) -> str:
     # Upstream errors can echo the prompt, source text or a whole response.
+    if isinstance(exc, JobConflict):
+        return "Job state conflict"
     if isinstance(exc, ContextReadError):
         return "Could not read prediction context"
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
@@ -307,12 +310,15 @@ def _stage(job_id: str, name: str):
 async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, request: PredictionRequest):
     """Full MiroFish pipeline executed in the background for one user."""
     sim_id = None
+    claimed = False
     try:
         with _stage(simulation_id, "initialize"):
-            mf = MiroFishClient()
             supabase_client.update_simulation(
-                simulation_id, status="running", updated_at=supabase_client.utcnow_iso()
+                simulation_id, user_id=user_id, expected_status="pending",
+                status="running", updated_at=supabase_client.utcnow_iso(),
             )
+            claimed = True
+            mf = MiroFishClient()
 
         with _stage(simulation_id, "context"):
             try:
@@ -328,7 +334,7 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
         with _stage(simulation_id, "create"):
             sim_id = await mf.create_simulation(project_id, graph_id)
             supabase_client.update_simulation(
-                simulation_id,
+                simulation_id, user_id=user_id, expected_status="running",
                 mirofish_simulation_id=sim_id,
                 updated_at=supabase_client.utcnow_iso(),
             )
@@ -348,16 +354,21 @@ async def _run_pipeline(simulation_id: str, user_id: str, ov_user_id: str, reque
 
         with _stage(simulation_id, "complete"):
             supabase_client.update_simulation(
-                simulation_id,
+                simulation_id, user_id=user_id, expected_status="running",
                 status="complete",
                 result=report_data,
                 updated_at=supabase_client.utcnow_iso(),
             )
+    except JobConflict:
+        # A stale worker must never mark another worker's job as failed.
+        return
     except Exception as exc:
+        if not claimed:
+            return
         # A failed database write must not leak a traceback from the detached task.
         with suppress(Exception), _stage(simulation_id, "persist_failure"):
             supabase_client.update_simulation(
-                simulation_id,
+                simulation_id, user_id=user_id, expected_status="running",
                 status="failed",
                 error=_safe_failure(exc),
                 updated_at=supabase_client.utcnow_iso(),
@@ -381,7 +392,7 @@ async def create_prediction(
             detail="User not provisioned. Call POST /api/users/me/bootstrap first.",
         )
 
-    sim = supabase_client.insert_simulation(user.id, request_data.query, status="pending")
+    sim = supabase_client.insert_simulation(user.id, request_data.query)
     simulation_id = sim.get("id")
     if not simulation_id:
         raise HTTPException(status_code=500, detail="Failed to create simulation record")
