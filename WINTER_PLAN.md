@@ -23,7 +23,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
 - [x] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
 - [x] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
-- [ ] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
+- [x] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
 - [ ] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
 - [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
 - [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
@@ -179,3 +179,15 @@ failed exactly the upstream text test. All 55 offline tests and the standard
 mutation check passed on Python 3.12.16 with a Supabase import stub. Live
 services and third-party logging were outside this check. Next, define allowed
 job transitions and reject invalid transitions.
+
+**Dec 24** — New jobs start pending. A worker must claim pending → running
+before starting MiroFish. Only running → complete and running → failed can
+finish a job. Each update filters by job ID, owner and expected state in one
+write. The adapter accepted 3 of 16 state pairs and rejected the other 13
+before database access. Duplicate claims launched no clients. A late report
+preserved the existing failure and cleanup still ran. Removing the state
+filter in a disposable copy broke both worker tests. All 61 offline tests
+and the standard mutation check passed on Python 3.12.16 using a Supabase
+import stub and synthetic rows. These checks simulate stale writes without
+live database concurrency. Recovery after an unconfirmed claim remains open.
+Next, persist local checkpoints and verify recovery after reopening the store.
