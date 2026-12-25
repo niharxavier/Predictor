@@ -24,7 +24,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
 - [x] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
 - [x] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
-- [ ] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
+- [x] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
 - [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
 - [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
 
@@ -191,3 +191,19 @@ and the standard mutation check passed on Python 3.12.16 using a Supabase
 import stub and synthetic rows. These checks simulate stale writes without
 live database concurrency. Recovery after an unconfirmed claim remains open.
 Next, persist local checkpoints and verify recovery after reopening the store.
+
+**Dec 25** — LocalCheckpoints saves the next step and project, graph, simulation
+and report IDs in SQLite, scoped by owner and job. The offline store reuses
+the job transition rules. Six new tests reopened the store across nine steps,
+verified terminal states and user isolation, rejected invalid or stale writes
+and recovered the previous checkpoint after an aborted update. In a separate
+two-process check, the first process stopped after start. The second recovered
+the same simulation ID at run and advanced the synthetic job to complete.
+Removing the expected-step filter broke two tests in a disposable copy.
+
+From integration-service run `python scripts/run_tests.py all`. All 67 tests
+and the standard mutation check passed on Python 3.12.16 with a Supabase
+import stub. This verifies local persistence only. The live worker still uses
+Supabase. A crash between an external action and its checkpoint can still
+cause a replay. Next, add stable job IDs, bounded retries and a duplicate
+submission test.
