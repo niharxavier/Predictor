@@ -15,6 +15,8 @@ from typing import Optional
 
 from supabase import Client, create_client
 
+from app.services.job_state import validate_transition
+
 logger = logging.getLogger(__name__)
 
 _client: Optional[Client] = None
@@ -113,18 +115,41 @@ def insert_openviking_key(
 
 # ---- simulations -----------------------------------------------------------
 
-def insert_simulation(user_id: str, query: str, status: str = "pending") -> dict:
+def insert_simulation(user_id: str, query: str) -> dict:
     resp = (
         get_client()
         .table("simulations")
-        .insert({"user_id": user_id, "query": query, "status": status})
+        .insert({"user_id": user_id, "query": query, "status": "pending"})
         .execute()
     )
     return resp.data[0]
 
 
-def update_simulation(simulation_id: str, **fields) -> None:
-    get_client().table("simulations").update(fields).eq("id", simulation_id).execute()
+class JobConflict(Exception):
+    """The job is missing, belongs to another user or has already advanced."""
+
+
+def update_simulation(
+    simulation_id: str, *, user_id: str, expected_status: str, **fields
+) -> None:
+    """Claim pending work once. Only a running job can advance or attach a runner."""
+    if "status" in fields:
+        validate_transition(expected_status, fields["status"])
+    elif expected_status != "running":
+        raise ValueError("Only running jobs can receive metadata")
+
+    # Compare and write in one statement so two workers cannot both claim a job.
+    resp = (
+        get_client()
+        .table("simulations")
+        .update(fields)
+        .eq("id", simulation_id)
+        .eq("user_id", user_id)
+        .eq("status", expected_status)
+        .execute()
+    )
+    if not resp.data:
+        raise JobConflict()
 
 
 def get_simulation(simulation_id: str, user_id: str) -> Optional[dict]:

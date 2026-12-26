@@ -21,10 +21,10 @@ Check a box only after its test passes. Append dated results, limitations and th
 ## Week 2 | Make runs reliable
 
 - [x] Dec 21 — Prevent failed, stopped and timed-out runs from generating success reports. Mock every terminal state.
-- [ ] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
-- [ ] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
-- [ ] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
-- [ ] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
+- [x] Dec 22 — Validate and pass platform and round settings. Assert the exact outbound payload.
+- [x] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
+- [x] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
+- [x] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
 - [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
 - [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
 
@@ -158,3 +158,52 @@ Cleanup ran once per case. All 48 offline tests passed on Python 3.12.16 using
 a local Supabase import stub. The full-suite mutation check also passed.
 The stalled request used an accelerated deadline. Live MiroFish was not run.
 Next, validate platform and round settings and verify the outbound payload.
+
+**Dec 22** — The worker previously sent Reddit and 10 rounds for every run,
+including the chat UI's 50-round request. The real start client now sends the
+validated platform and maps simulation_rounds to max_rounds. A mock HTTP
+transport verified the exact POST path and JSON for defaults (Reddit, 10),
+Reddit 50, Twitter 1 and parallel 7. Eleven invalid inputs returned HTTP 422
+with zero job inserts or worker calls. Rounds must be positive JSON integers.
+All 50 offline tests and the full-suite mutation check passed on Python 3.12.16
+with a local Supabase import stub. No live runner was used. Next, record stage
+timings and errors and verify document bodies stay out of logs.
+
+**Dec 23** — The prediction worker records job ID, stage, outcome, elapsed
+milliseconds and a safe error category. A synthetic success produced 12 ordered
+records, each measuring 1.250 ms on a controlled clock. This checks timing
+arithmetic only. Tests also covered cancellation, a failed task echoing source
+text, cleanup failure and a failed error write. No synthetic body appeared in
+captured application logs. Restoring task message logging in a disposable copy
+failed exactly the upstream text test. All 55 offline tests and the standard
+mutation check passed on Python 3.12.16 with a Supabase import stub. Live
+services and third-party logging were outside this check. Next, define allowed
+job transitions and reject invalid transitions.
+
+**Dec 24** — New jobs start pending. A worker must claim pending → running
+before starting MiroFish. Only running → complete and running → failed can
+finish a job. Each update filters by job ID, owner and expected state in one
+write. The adapter accepted 3 of 16 state pairs and rejected the other 13
+before database access. Duplicate claims launched no clients. A late report
+preserved the existing failure and cleanup still ran. Removing the state
+filter in a disposable copy broke both worker tests. All 61 offline tests
+and the standard mutation check passed on Python 3.12.16 using a Supabase
+import stub and synthetic rows. These checks simulate stale writes without
+live database concurrency. Recovery after an unconfirmed claim remains open.
+Next, persist local checkpoints and verify recovery after reopening the store.
+
+**Dec 25** — LocalCheckpoints saves the next step and project, graph, simulation
+and report IDs in SQLite, scoped by owner and job. The offline store reuses
+the job transition rules. Six new tests reopened the store across nine steps,
+verified terminal states and user isolation, rejected invalid or stale writes
+and recovered the previous checkpoint after an aborted update. In a separate
+two-process check, the first process stopped after start. The second recovered
+the same simulation ID at run and advanced the synthetic job to complete.
+Removing the expected-step filter broke two tests in a disposable copy.
+
+From integration-service run `python scripts/run_tests.py all`. All 67 tests
+and the standard mutation check passed on Python 3.12.16 with a Supabase
+import stub. This verifies local persistence only. The live worker still uses
+Supabase. A crash between an external action and its checkpoint can still
+cause a replay. Next, add stable job IDs, bounded retries and a duplicate
+submission test.
