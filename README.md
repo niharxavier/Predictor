@@ -1,40 +1,55 @@
-# Life Predictor
+# Predictor
 
-A multi-tenant, AI-powered "what if" simulator. A user signs in, optionally connects personal data sources, and asks a question like *"What happens if I practice coding 2 hours a day for 6 months?"*. The system builds a knowledge graph from the relevant context, spins up a swarm of LLM agents that role-play the scenario as a social simulation, and produces a structured prediction report.
+Ask a question about your life. Predictor uses relevant details from your email, calendar and files to explore what could happen next.
 
-> **Status:** the end-to-end prediction pipeline (context → graph → multi-agent simulation → report) is working. Multi-tenant auth (Supabase + per-user OpenViking isolation) is wired through the backend and frontend. Personal-data ingestion connectors exist but their per-user token plumbing is still in progress — see [Current status & limitations](#current-status--limitations).
+## Try the interactive demo
+
+![Predictor explores a new commute, adjusts a Lisbon savings plan, estimates study time and checks whether a running club fits around Friday dinner.](docs/predictor-demo.gif)
+
+**[Open the demo file](frontend/public/demo.html)** and select **Download raw file** on GitHub, or open `frontend/public/demo.html` from a clone. With the frontend running, visit [localhost:3000/demo.html](http://localhost:3000/demo.html).
+
+- **Explore a sample.** Pick Career, Travel, Learning or Social life. Read the fictional evidence, then change an assumption. For example, raising the Lisbon deposit from $175 to $250 a month turns a $200 shortfall into a $100 buffer.
+- **Ask your own question.** Type any question. Offline, compare two choices by rating them against two priorities. Move the slider to see when the preferred option changes. The scores come from your ratings.
+- **Run a prediction.** In the running app, select **Review this question in the full simulator**. Sign in if needed, review the draft and submit it. Only the question carries over. The offline demo makes no model calls.
+
+## Target architecture
+
+The goal is to reuse evidence across questions and choose the simplest method that fits each decision. Changing a deadline should update only the options that depend on it.
+
+```mermaid
+flowchart TD
+    A["Gmail, Calendar and Drive"] --> B["Per-user document store"]
+    B --> C["Extract dated facts from changed documents"]
+    C --> D["Facts with source IDs and validity dates"]
+    Q["Question or edited assumption"] --> E["Rank relevant evidence for this user"]
+    D --> E
+    E --> F{"Enough reliable evidence?"}
+    F -->|No| G["Show missing or conflicting facts"]
+    F -->|Yes| H{"What determines the outcome?"}
+    H -->|Dates and constraints| I["Compare options with rules"]
+    H -->|People and interactions| J["Run a checkpointed simulation"]
+    J -->|Completed| K["Report with sources and assumptions"]
+    J -->|Failed or stopped| L["Show status and recovery options"]
+    I --> K
+```
+
+## Winter build progress
+
+**8 of 30 tasks complete** · Dec 21, 2026 · [Daily checklist and test results](WINTER_PLAN.md)
+
+| Milestone | Verified tasks | Status |
+| --- | ---: | --- |
+| Find relevant evidence | 7 / 7 | Complete · ranked retrieval found a labeled source in the top five for 19 of 20 questions, up from 3 of 20 |
+| Make runs reliable | 1 / 7 | In progress · failed, stopped and timed-out simulations no longer produce success reports |
+| Reuse facts across questions | 0 / 7 | Planned · track revisions, conflicts and invalidation |
+| Compare options | 0 / 7 | Offline prototype above · backend and frontend integration pending |
+| Final review | 0 / 2 | Planned · clean run and published evaluation |
+
+The tracker counts checked tasks in the winter plan. The retrieval benchmark measures source selection on a synthetic inbox. It does not measure forecast accuracy.
 
 ## How it works
 
-```
-            Browser (Supabase Google login)
-                       │
-                       ▼
-        ┌──────────────────────────────────┐
-        │  Next.js frontend  (port 3000)    │
-        │  4 tabs: Ask · Voice · Data · Sims │
-        └──────────────────────────────────┘
-                       │  /backend/*  (Next rewrite → internal URL)
-                       ▼
-        ┌──────────────────────────────────┐
-        │ integration-service  FastAPI :8000 │
-        │ • Verifies Supabase JWT (JWKS)     │
-        │ • Per-user OpenViking key          │
-        │ • Orchestrates the pipeline        │
-        └──────────────────────────────────┘
-            │              │              │
-            ▼              ▼              ▼
-   ┌───────────────┐ ┌───────────┐ ┌──────────────┐
-   │  OpenViking   │ │ MiroFish  │ │   Supabase   │
-   │  :1933 /:1833 │ │  Flask    │ │  Postgres +  │
-   │  context DB   │ │  :5001    │ │  Auth (RLS)  │
-   │  (per-user)   │ │  sim +    │ │  users/keys/ │
-   │               │ │  report   │ │  sims/tokens │
-   └───────────────┘ └───────────┘ └──────────────┘
-                          │
-                          ▼
-                 LLM (OpenAI-compatible) + Whisper
-```
+Today, the Next.js frontend sends authenticated requests to FastAPI. The service verifies the Supabase session, retrieves the user's context from OpenViking and runs MiroFish. Supabase stores run status and reports.
 
 ### The prediction pipeline
 

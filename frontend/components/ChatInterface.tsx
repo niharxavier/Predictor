@@ -31,6 +31,12 @@ export default function ChatInterface() {
   const pollAttemptsRef = useRef(0);
 
   useEffect(() => {
+    // Only prefill the draft. Submitting a prediction requires a separate click.
+    const draft = window.sessionStorage.getItem("predictor-demo-question");
+    if (draft) {
+      setInput(draft);
+      window.sessionStorage.removeItem("predictor-demo-question");
+    }
     const savedMessages = window.localStorage.getItem(CHAT_MESSAGES_KEY);
     if (savedMessages) {
       try {
