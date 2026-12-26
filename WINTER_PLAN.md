@@ -25,7 +25,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 23 — Record stage timings and errors. Test that logs omit document bodies.
 - [x] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
 - [x] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
-- [ ] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
+- [x] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
 - [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
 
 ## Week 3 | Reuse facts across questions
@@ -207,3 +207,18 @@ import stub. This verifies local persistence only. The live worker still uses
 Supabase. A crash between an external action and its checkpoint can still
 cause a replay. Next, add stable job IDs, bounded retries and a duplicate
 submission test.
+
+**Dec 26** — The offline worker assigns one durable job ID per owner and
+submission key. Replaying the same JSON after reopening SQLite returned the
+original ID without rerunning any step. Changed input under that key was
+rejected. Across 20 independent batches of eight simultaneous submissions,
+each batch returned one ID and generated and fetched one synthetic report.
+
+Each step reserves up to three attempts in SQLite. Only an explicit
+RetryableStepError permits retries, with 250 ms and 500 ms delays verified
+using a fake wait function. Reopening during backoff preserved the limit.
+Allowing a fourth reservation in a disposable copy failed the exhaustion
+test. All 76 offline tests and the standard mutation check passed on Python
+3.12.16 with a Supabase import stub. This assumes a single active worker per
+job. The production API is unchanged. Next, interrupt a fake run and publish
+a restart trace showing one final report.

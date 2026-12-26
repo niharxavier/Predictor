@@ -1,8 +1,11 @@
 """Local checkpoints for offline prediction workers. No production database access."""
 from contextlib import closing
 from dataclasses import dataclass
+from hashlib import sha256
+import json
 from pathlib import Path
 import sqlite3
+from uuid import uuid4
 
 from app.services.job_state import validate_transition
 
@@ -46,17 +49,75 @@ class LocalCheckpoints:
                 )
             """)
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS submissions (
+                    user_id TEXT NOT NULL, request_key TEXT NOT NULL,
+                    fingerprint TEXT NOT NULL, job_id TEXT NOT NULL UNIQUE,
+                    attempt_step TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (user_id, request_key)
+                )
+            """)
+
+    def submit(self, user_id: str, request_key: str, payload: dict) -> tuple[str, bool]:
+        """Return the durable job ID and whether this caller should launch work."""
+        if not user_id.strip() or not request_key.strip():
+            raise ValueError("A submission key and owner are required")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        fingerprint = sha256(canonical.encode()).hexdigest()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            # Serialize first submissions before checking for an existing key.
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""
+                SELECT job_id, fingerprint FROM submissions
+                WHERE user_id = ? AND request_key = ?
+            """, (user_id, request_key)).fetchone()
+            if row:
+                if row[1] != fingerprint:
+                    raise ValueError("Submission key already used for different input")
+                return row[0], False
+            job_id = str(uuid4())
+            db.execute("""
+                INSERT INTO submissions (user_id, request_key, fingerprint, job_id)
+                VALUES (?, ?, ?, ?)
+            """, (user_id, request_key, fingerprint, job_id))
+            self._insert(db, user_id, job_id)
+            return job_id, True
+
+    def reserve_attempt(self, saved: Checkpoint, limit: int) -> int | None:
+        """Charge an attempt before work so reopening cannot reset the budget."""
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""
+                SELECT attempt_step, attempts FROM submissions JOIN checkpoints
+                USING (user_id, job_id)
+                WHERE user_id = ? AND job_id = ? AND status = 'running' AND next_step = ?
+            """, (saved.user_id, saved.job_id, saved.next_step)).fetchone()
+            if not row:
+                raise CheckpointConflict()
+            used = row[1] if row[0] == saved.next_step else 0
+            if used >= limit:
+                return None
+            db.execute("""
+                UPDATE submissions SET attempt_step = ?, attempts = ?
+                WHERE user_id = ? AND job_id = ?
+            """, (saved.next_step, used + 1, saved.user_id, saved.job_id))
+            return used + 1
+
     def create(self, user_id: str, job_id: str) -> None:
         if not user_id or not job_id:
             raise ValueError("A job and owner are required")
         with closing(sqlite3.connect(self.path)) as db, db:
-            cursor = db.execute("""
-                INSERT INTO checkpoints (user_id, job_id, status, next_step)
-                VALUES (?, ?, 'pending', 'initialize')
-                ON CONFLICT(user_id, job_id) DO NOTHING
-            """, (user_id, job_id))
-            if not cursor.rowcount:
-                raise CheckpointConflict()
+            self._insert(db, user_id, job_id)
+
+    @staticmethod
+    def _insert(db, user_id, job_id):
+        cursor = db.execute("""
+            INSERT INTO checkpoints (user_id, job_id, status, next_step)
+            VALUES (?, ?, 'pending', 'initialize')
+            ON CONFLICT(user_id, job_id) DO NOTHING
+        """, (user_id, job_id))
+        if not cursor.rowcount:
+            raise CheckpointConflict()
 
     def load(self, user_id: str, job_id: str) -> Checkpoint | None:
         with closing(sqlite3.connect(self.path)) as db:
