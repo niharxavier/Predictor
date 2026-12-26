@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictor · Explore a decision</title>
+<style>
+*{box-sizing:border-box}
+body{overflow-wrap:anywhere;margin:0;background:#f2f4f8;color:#172946;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1040px,92%);margin:28px auto}
+header,.line,form,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:26px}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.8px}
+.brand:before{content:"↗";background:#284ac6;color:white;padding:1px 8px;border-radius:9px;margin-right:9px}
+small{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#586882}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.5px;margin:0 0 14px}
+form,section{border-radius:18px;background:white;padding:22px;border:1px solid #dce2ee}
+form{padding:9px;border:2px solid #a4b9fe;box-shadow:0 5px 18px #2949aa0b}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:#284ac6;color:white;font-weight:600;font-size:15px;padding:13px 21px}
+button:hover{filter:brightness(.92)}
+input{min-width:0;width:100%;padding:8px;border-radius:6px;border:1px solid #cdd6e6}
+#question{border:none;flex:1;font-size:19px;font-weight:500}
+nav{justify-content:start;flex-wrap:wrap;margin:14px 0 24px}
+nav button{background:white;color:#435677;padding:7px 16px;border:1px solid #dce2ee;border-radius:24px;font-size:14px}
+nav button[aria-pressed=true]{background:#e1e9ff;border-color:#9db4fe;color:#2346bb}
+.grid{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:18px}
+h2{font-size:19px;margin:0}
+p{margin:6px 0 0;color:#465877}
+.source,.axis{border-top:1px solid #e4e8f1;margin-top:16px;padding-top:16px}
+.source b{font-size:14px;color:#3054c9}
+.hero{background:#152749;color:white;padding:22px;border-radius:18px}
+.hero small{color:#adc3ff}
+strong{display:block;font-size:26px;letter-spacing:-.6px;margin:4px 0;overflow-wrap:anywhere}
+.hero p{color:#dce6ff}
+.controls{margin-top:16px}
+label{font-size:15px;font-weight:600}
+output{color:#284ac6;font-weight:700}
+input[type=range]{accent-color:#284ac6;padding:0;margin:14px 0 6px;cursor:pointer}
+.ends,footer{color:#526583;font-size:14px}
+footer{margin-top:18px}
+#send{font-size:14px;background:none;color:#284ac6;padding:6px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair label{min-width:0}
+[hidden]{display:none}
+@media(max-width:750px){.grid{grid-template-columns:minmax(0,1fr)}section,.hero{padding:16px}header small{font-size:10px}nav{gap:6px}nav button{padding:6px 10px}form{flex-wrap:wrap}#question{flex-basis:100%;font-size:16px}form button{width:100%}.line{flex-wrap:wrap}strong{font-size:22px}}
+</style>
+<main>
+<header><div class="brand">Predictor</div><small>Interactive demo</small></header>
+<h1><label for="question" style="font:inherit">What’s on your mind?</label></h1>
+<form>
+<input id="question" autocomplete="off" required placeholder="Ask about work, friends, travel or anything else…">
+<button>Explore ↗</button>
+</form>
+<nav aria-label="Example questions"></nav>
+<div class="grid">
+<section>
+<h2 id="context">Sample evidence</h2>
+<div id="sources"></div>
+<div id="custom" hidden>
+<p>Give two options and rate each from 0 to 10. Higher means a better fit. These are your estimates.</p>
+<div class="pair axis"><label>Option A<input id="a" placeholder="Try it"></label><label>Option B<input id="b" placeholder="Wait"></label></div>
+<div class="axis"><label>First priority<input id="first" placeholder="Time"></label>
+<div class="pair"><label>A<input type="number" min="0" max="10" value="5" id="a1"></label><label>B<input type="number" min="0" max="10" value="5" id="b1"></label></div></div>
+<div class="axis"><label>Second priority<input id="second" placeholder="Cost"></label>
+<div class="pair"><label>A<input type="number" min="0" max="10" value="5" id="a2"></label><label>B<input type="number" min="0" max="10" value="5" id="b2"></label></div></div>
+</div>
+</section>
+<div>
+<div class="hero" aria-live="polite">
+<small id="tag"></small>
+<strong id="headline"></strong>
+<p id="detail"></p>
+</div>
+<section class="controls">
+<div class="line"><label for="amount" id="factor"></label><output for="amount" id="value"></output></div>
+<input type="range" id="amount">
+<div class="line ends"><span id="low"></span><span id="high"></span></div>
+<div class="source"><b id="why"></b><p id="note"></p></div>
+</section>
+</div>
+</div>
+<footer>
+<div id="info"></div>
+<button id="send" hidden>Review this question in the full simulator ↗</button>
+</footer>
+</main>
+<script>
+const examples = [
+  {
+    name:'Career', question:'What if I take a hybrid job across town?',
+    evidence:[['Offer letter','The new team meets in person three days a week.'],['Commute estimate','The office is 45 minutes away each way.'],['Calendar','Your current role is fully remote.']],
+    slider:['Office days per week',0,5,1,3,' days'],
+    run:n=>[n*1.5+' extra hours in transit each week',
+      'Over four weeks, that’s '+n*6+' hours of travel compared with your current role.',
+      'Each remote day saves 90 minutes. Ask whether the three office days are flexible.']
+  },
+  {
+    name:'Travel', question:'Can I save enough for a trip to Lisbon by June?',
+    evidence:[['Travel budget','Flights and lodging total $1,400.'],['Savings note','You’ve set aside $500 for the trip.'],['Calendar','Four monthly deposits remain before booking.']],
+    slider:['Monthly deposit',0,400,25,175,'$'],
+    run:n=>{const gap=500+n*4-1400;return [gap<0?'$'+(-gap)+' short at booking':gap?'$'+gap+' left after booking':'Exactly enough for booking',
+      'You’d have $'+(500+n*4)+' for a $1,400 booking. Meals and local transit are separate.',
+      'Saving $225 a month covers flights and lodging. Check the fare again before booking.']}
+  },
+  {
+    name:'Learning', question:'Could I learn enough Python to finish my project this semester?',
+    evidence:[['Course outline','The remaining modules take roughly 24 hours.'],['Project brief','Allow another 16 hours to build and test the project.'],['Academic calendar','Eight weeks remain before the showcase.']],
+    slider:['Study hours per week',1,10,1,4,' hours'],
+    run:n=>[n<5?(40-n*8)+' hours short of the estimate':n===5?'The schedule fits exactly':(n*8-40)+' hours of buffer',
+      'You have '+(n*8)+' hours for an estimated 40 hours of lessons and project work.',
+      'Try one module this week and revise the estimate using your actual pace.']
+  },
+  {
+    name:'Social life', question:'Can I join a running club and still see my friends?',
+    evidence:[['Club schedule','The club runs on Tuesday and Thursday evenings.'],['Group chat','Friends meet for dinner every Friday.'],['Weekly calendar','Tuesday, Thursday and Friday are your only free evenings.']],
+    slider:['Club nights per week',0,2,1,2,' nights'],
+    run:n=>[n===2?'Friday dinner fits, with no free nights left':(2-n)+' open '+(n===1?'evening':'evenings')+' after dinner plans',
+      'The runs don’t overlap with Friday dinner. Together they use '+(n+1)+' of your three open evenings.',
+      'One run a week keeps an evening free for rest or last-minute plans.']
+  }
+];
+const el=id=>document.getElementById(id);
+const question=el('question'), slider=el('amount');
+const field=id=>el(id).value.trim() || el(id).placeholder;
+let active;
+function compare(weight) {
+  const scores=['a1','a2','b1','b2'].map(id=>el(id).valueAsNumber);
+  if(scores.some(n=>!Number.isInteger(n)||n<0||n>10))
+    return ['Check your ratings','Use whole numbers from 0 to 10.','All four ratings are required.'];
+  const [a,b,c,d]=scores;
+  const x=a*weight+b*(100-weight), y=c*weight+d*(100-weight);
+  return [x===y?'Both options score equally':field(x>y?'a':'b')+' scores higher',
+    field('a')+' · '+x/100+'/10    /    '+field('b')+' · '+y/100+'/10',
+    'Each score combines '+weight+'% '+field('first')+' and '+(100-weight)+'% '+field('second')+'. Change the balance to test your choice.'];
+}
+function render(){
+  const n=Number(slider.value);
+  const [title,detail,note]=active?active.run(n):compare(n);
+  el('headline').textContent=title;
+  el('detail').textContent=detail;
+  el('note').textContent=note;
+  const unit=active?active.slider[5]:'%';
+  el('value').textContent=unit==='$'?'$'+n:n+unit.replace(/s$/,n===1?'':'s');
+  if(!active){
+    el('factor').textContent='Weight on '+field('first');
+    el('low').textContent=field('second');
+    el('high').textContent=field('first');
+  }
+}
+function explore(example){
+  active=example;
+  if(example) question.value=example.question;
+  el('context').textContent=example?'Sample evidence':'Compare your options';
+  el('custom').hidden=!!example;
+  el('sources').replaceChildren();
+  for(const [label,text] of example?.evidence || []){
+    const block=document.createElement('div');
+    block.className='source';
+    const b=document.createElement('b'), p=document.createElement('p');
+    b.textContent=label; p.textContent=text; block.append(b,p);
+    el('sources').append(block);
+  }
+  const [factor,min,max,step,value,unit]=example?.slider || ['',0,100,5,50,'%'];
+  Object.assign(slider,{min,max,step,value});
+  el('factor').textContent=factor;
+  el('low').textContent=unit==='$'?'$'+min:min+unit;
+  el('high').textContent=unit==='$'?'$'+max:max+unit;
+  el('tag').textContent=example?example.name+' · Scenario estimate':'Your ratings · '+question.value;
+  el('why').textContent=example?'What to check next':'How the scores work';
+  document.querySelectorAll('nav button').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.textContent===(example?.name || 'Ask your own'))));
+  render();
+}
+for(const ex of examples){
+  const button=document.createElement('button');
+  button.textContent=ex.name;
+  button.onclick=()=>explore(ex);
+  document.querySelector('nav').append(button);
+}
+const own=document.createElement('button');
+own.textContent='Ask your own';
+own.onclick=()=>{question.value='';question.focus();explore(null)};
+document.querySelector('nav').append(own);
+document.querySelector('form').onsubmit=event=>{
+  event.preventDefault();
+  if(!question.value.trim()) return question.focus();
+  explore(examples.find(ex=>ex.question===question.value.trim()));
+};
+question.oninput=()=>{
+  if(active) explore(null);
+  el('tag').textContent='Your ratings · '+question.value;
+};
+el('custom').oninput=slider.oninput=render;
+const hosted=location.protocol==='https:' || location.protocol==='http:';
+el('info').textContent='Local calculations only. Examples use fictional data. '+(hosted?
+  'For an open-ended prediction, review and submit your question in the signed-in app.':
+  'For an open-ended prediction, paste your question into the signed-in Predictor simulator.');
+el('send').hidden=!hosted;
+el('send').onclick=()=>{
+  if(!question.value.trim()) return question.focus();
+  try { sessionStorage.setItem('predictor-demo-question',question.value.trim()); }
+  catch { el('info').textContent='Browser storage unavailable. Copy your question into the simulator.'; return; }
+  location.assign('/simulator');
+};
+explore(examples[0]);
+</script>
+</html>
