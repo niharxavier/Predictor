@@ -26,7 +26,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 24 — Define job transitions and reject illegal transitions in unit tests.
 - [x] Dec 25 — Persist checkpoints in a local test store and verify recovery on reopen.
 - [x] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
-- [ ] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
+- [x] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
 
 ## Week 3 | Reuse facts across questions
 
@@ -222,3 +222,18 @@ test. All 76 offline tests and the standard mutation check passed on Python
 3.12.16 with a Supabase import stub. This assumes a single active worker per
 job. The production API is unchanged. Next, interrupt a fake run and publish
 a restart trace showing one final report.
+
+**Dec 27** — [Synthetic restart trace](integration-service/tests/fixtures/restart_trace.json).
+From integration-service run `python scripts/restart_trace.py`. Each scenario
+exited the first worker with code 73 before saving its next checkpoint. A
+fresh process resumed at run, after report creation, or after publication.
+All three jobs finished with one published report each. Replaying each
+completed submission executed zero steps. Three repeat runs matched the trace
+byte for byte. Removing the publication guard in a disposable copy failed the
+post-publication case. All 77 offline tests and the standard mutation check
+passed on Python 3.12.16 with a Supabase import stub.
+
+The fake service stores effects separately from checkpoints and deduplicates
+by job ID. The guarantee depends on that behavior and sequential workers.
+Live MiroFish and Supabase recovery remain unverified. Next, round-trip fact
+sources, observation times and validity intervals.
