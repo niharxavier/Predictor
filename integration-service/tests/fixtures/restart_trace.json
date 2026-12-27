@@ -1,0 +1,68 @@
+[
+  {
+    "interrupt_before_checkpoint": "run",
+    "first_process": [
+      "ontology",
+      "graph",
+      "create",
+      "prepare",
+      "start",
+      "run"
+    ],
+    "exit_code": 73,
+    "resume_at": "run",
+    "second_process": [
+      "run",
+      "generate_report (created)",
+      "fetch_report (published)"
+    ],
+    "status": "complete",
+    "report_id": "report-1",
+    "published_reports": 1,
+    "duplicate_submission_steps": []
+  },
+  {
+    "interrupt_before_checkpoint": "generate_report",
+    "first_process": [
+      "ontology",
+      "graph",
+      "create",
+      "prepare",
+      "start",
+      "run",
+      "generate_report (created)"
+    ],
+    "exit_code": 73,
+    "resume_at": "generate_report",
+    "second_process": [
+      "generate_report (reused)",
+      "fetch_report (published)"
+    ],
+    "status": "complete",
+    "report_id": "report-1",
+    "published_reports": 1,
+    "duplicate_submission_steps": []
+  },
+  {
+    "interrupt_before_checkpoint": "fetch_report",
+    "first_process": [
+      "ontology",
+      "graph",
+      "create",
+      "prepare",
+      "start",
+      "run",
+      "generate_report (created)",
+      "fetch_report (published)"
+    ],
+    "exit_code": 73,
+    "resume_at": "fetch_report",
+    "second_process": [
+      "fetch_report (already published)"
+    ],
+    "status": "complete",
+    "report_id": "report-1",
+    "published_reports": 1,
+    "duplicate_submission_steps": []
+  }
+]
