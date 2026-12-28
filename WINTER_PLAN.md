@@ -2,9 +2,12 @@
 
 December 14, 2026 through January 12, 2027
 
-**Demo question** — Can I wait for an interview result before my offer expires?
-
-Use a synthetic inbox, calendar and offer letter. Show the supporting messages, flag uncertain dates and compare accepting, waiting and requesting an extension. Change one deadline and show which options change. Keep the demo reproducible offline.
+**Goal** — Compare options using a personal knowledge graph. Start with a synthetic
+offer deadline and interview, then exercise travel, study and everyday decisions.
+Use the existing per-user retrieval and source IDs. Store linked evidence in
+relational tables behind a small interface. Reuse the job, checkpoint and retry
+infrastructure where work needs recovery. Keep MiroFish confined to the existing
+compatibility path while the new decision interface takes shape.
 
 Check a box only after its test passes. Append dated results, limitations and the next step below. Carry unfinished work forward and cut optional scope before skipping verification.
 
@@ -28,25 +31,35 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 26 — Add bounded retries and stable job IDs. Replay a duplicate submission.
 - [x] Dec 27 — Interrupt a worker during a fake run. Require one final report after restart and publish the trace.
 
-## Week 3 | Reuse facts across questions
+## Week 3 | Build the evidence graph
 
-- [ ] Dec 28 — Store source, observation time and validity for each fact. Test round trips.
-- [ ] Dec 29 — Hash documents and skip unchanged input. Count extraction calls on a second run.
-- [ ] Dec 30 — Supersede the original deadline when an extension arrives. Test historical queries.
-- [ ] Dec 31 — Flag unresolved conflicting dates. Verify ambiguous evidence stays ambiguous.
-- [ ] Jan 1 — Remove derived facts when a source is deleted. Verify isolation across users.
-- [ ] Jan 2 — Invalidate cached answers only for affected scenarios. Edit one of two independent documents.
-- [ ] Jan 3 — Publish cold and warm timings on the same fixture. Require zero repeated extractions for unchanged inputs.
+- [x] Dec 28 — Round-trip typed entities, events, facts and directed links with owner, source, excerpt, observation time, validity and claim state. Reject cross-user edges.
+- [ ] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
+- [ ] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
+- [ ] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
+- [ ] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
+- [ ] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
+- [ ] Jan 3 — Measure cold and warm ingestion and retrieval on identical fixtures. Report subgraph relevance separately from source freshness and verify zero unchanged extractions.
 
-## Week 4 | Compare options
+## Week 4 | Compare decisions using saved evidence
 
-- [ ] Jan 4 — Route deadline questions to date arithmetic. Assert no social simulation is launched.
-- [ ] Jan 5 — Compare accepting, waiting and requesting an extension. Test dates before, on and after expiry.
-- [ ] Jan 6 — Return evidence references and assumptions separately. Reject invented source IDs.
-- [ ] Jan 7 — Render options and source excerpts in the frontend. Check empty and error states.
-- [ ] Jan 8 — Add an editable deadline. Verify that changing it updates only affected options.
-- [ ] Jan 9 — Run the offline demo end to end. Test both an approved and an unconfirmed extension.
-- [ ] Jan 10 — Compare retrieval alone with the decision rules on held-out cases. Report errors and latency separately.
+- [ ] Jan 4 — Define a decision interface over the saved subgraph. Test deadline arithmetic and assert no MiroFish call or graph sync.
+- [ ] Jan 5 — Compare accepting, waiting and requesting an extension before, at and after expiry. Exercise travel costs, study hours and scheduling constraints.
+- [ ] Jan 6 — Separate observed evidence, assumptions, inferred links and uncertainty. Reject invented citations and qualify or abstain on unsupported forecasts.
+- [ ] Jan 7 — Show options, linked excerpts, relationships and conflicts in the frontend. Test missing evidence and error states.
+- [ ] Jan 8 — Edit a deadline or budget assumption. Recompute affected alternatives without overwriting evidence.
+- [ ] Jan 9 — Run the general demo offline end to end across career, travel, study and everyday scheduling or budgeting. Include confirmed and unconfirmed extensions.
+- [ ] Jan 10 — Compare retrieval alone and the decision engine on held-out cases. Publish actual retrieval hits, decision errors, abstentions, latency and limitations separately.
+
+**Stretch backlog · [Manual graph sync, issue #8](https://github.com/niharxavier/Predictor/issues/8).**
+Only consider UI/API work after Week 3 storage, change detection, conflict and
+deletion handling and a working core decision path. Only an explicit **Sync**
+click may start full reconciliation. No scheduled or pre-question resync.
+Revalidate authorized facts and links, extract only new or changed items,
+preserve history, flag conflicts and failed reads, and invalidate confirmed
+deletions safely. Show progress, last success, changes and partial failures.
+Test repeated clicks, isolation, failure recovery and ordinary questions against
+saved data with synthetic inputs. This is outside the 30 required milestones.
 
 ## Final review
 
@@ -237,3 +250,17 @@ The fake service stores effects separately from checkpoints and deduplicates
 by job ID. The guarantee depends on that behavior and sequential workers.
 Live MiroFish and Supabase recovery remain unverified. Next, round-trip fact
 sources, observation times and validity intervals.
+
+
+**Dec 28** — [EvidenceGraph](integration-service/app/services/evidence_graph.py)
+stores owner-scoped nodes and directed relationships in local SQLite. Five
+[graph tests](integration-service/tests/test_evidence_graph.py) passed with the
+standard library alone. A five-record batch survived reopening. A foreign
+endpoint rolled back the entire batch. Observation time is independent of
+validity, which includes the start and excludes the end. Changing the end to
+inclusive and disabling foreign keys each failed the corresponding test in
+separate disposable copies. All 82 offline tests and the standard mutation
+check passed locally on Python 3.12.16 with a Supabase import stub. The local
+dependency check was not clean. The store preserves supplied states without
+deciding which claim is true. No live integration or sync was exercised.
+Next, measure extraction calls on changed and unchanged sources.

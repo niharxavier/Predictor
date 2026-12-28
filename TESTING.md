@@ -1,6 +1,25 @@
 # Testing Predictor through the redesign
 
-The first scenario asks whether an interview decision will arrive before a confirmed offer deadline. Keep the observable behavior stable while replacing the simulation engine. Avoid assertions about persona count, platform, number of rounds or exact prose.
+## Required gate for functional commits
+
+1. Before every feature, behavior change or fix, name a test that directly asserts
+   the expected result. If none exists, add one to automatic discovery in the
+   same commit as the implementation. A separate test commit must pass on its own.
+2. Demonstrate the regression where feasible against the old behavior or a
+   disposable mutation. Run the targeted test and relevant suites locally before
+   publishing. If they fail or cannot run, fix the problem or hold the functional
+   change. Never skip, remove or weaken assertions to pass.
+3. After the final push, match the PR head SHA and verify all six hosted jobs
+   below before calling the change green or ready. Report names, commands,
+   results, CI state and limits of synthetic versus live testing. For docs-only
+   edits check accuracy and links, and label them as documentation.
+
+Backend discovery runs every `tests/test_*.py` through `scripts/run_tests.py all`.
+Keep graph tests and future synthetic sync tests there. From integration-service,
+run `python -m unittest discover -s tests -p test_evidence_graph.py -v` for
+linked record round trips, effective dates, validation and owner isolation.
+Sync is planned. When implemented, test [issue #8](https://github.com/niharxavier/Predictor/issues/8)
+including the absence of automatic sync on questions.
 
 ## Local checks
 
@@ -77,7 +96,7 @@ that future commits have passed; always inspect the latest PR SHA.
 
 | Required check name | What it validates | Local command |
 | --- | --- | --- |
-| Backend unit and API tests | Full discovery, dependency compatibility, API authentication, ownership and response contracts | `python scripts/run_tests.py all` |
+| Backend unit and API tests | Full discovery including graph records, worker recovery, dependency compatibility, API ownership and response contracts | `python scripts/run_tests.py all` |
 | Prediction and forecast evaluation | Timestamp boundary, confirmed extensions, abstention coverage and Brier scoring | `python scripts/run_tests.py forecast` |
 | Context retrieval and isolation | Lexical ranking, two users, invalid filters, duplicate sources, symbolic and hard links | `python scripts/run_tests.py context` |
 | Frontend TypeScript validation | Type safety across the frontend | `npm run typecheck` |
@@ -118,7 +137,7 @@ The active **Protect Master** ruleset must retain force-push and deletion blocks
 - [x] Run the real local collector against two user directories. Check invalid filters, duplicate sources and linked paths.
 - [ ] Check long documents and edits in the real collector.
 - [ ] Run a disposable database with two users. Check read, list, cancel and cached data after logout and account changes.
-- [ ] Inject a stalled worker, failed stage, duplicate request and restart. Verify exactly one final result and no false success.
+- [x] Exercise stalled and failed runs, duplicate requests and process restarts with synthetic adapters. Verify one published report per recovered job.
 - [ ] Connect the real Next.js proxy to FastAPI with fake downstream services. Test create, poll, refresh and reopen from history. Verify a 202 cannot appear as a completed report.
 - [ ] Check readable report text instead of serialized JSON, evidence links, missing sources, invalid sessions, retry and network outage.
 - [ ] Capture mobile and desktop screenshots with production CSS. Check keyboard focus, contrast, long text overflow and loading announcements.
