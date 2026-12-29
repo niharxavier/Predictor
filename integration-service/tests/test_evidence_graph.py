@@ -78,3 +78,62 @@ class EvidenceGraphTests(unittest.TestCase):
                 replace(OFFER, **fields)
         with self.assertRaises(ValueError):
             self.graph.add("", [OFFER])
+
+    def test_incremental_replay_and_reversion(self):
+        calls = []
+
+        def extract(source, text, revision):
+            calls.append((source, revision))
+            prefix = f"{source}/{revision}/"
+            offer = replace(OFFER, id=prefix + "offer", source_id=source, excerpt=text)
+            due = replace(offer, id=prefix + "due", kind="fact", label="deadline",
+                          value=text.split()[-1])
+            edge = replace(offer, id=prefix + "link", kind="relationship",
+                           label="has_deadline", subject=offer.id, target=due.id, value=None)
+            return [edge, due, offer]
+
+        def ingest(source, text, owner="a"):
+            return EvidenceGraph(self.path).ingest(owner, source, text, extract)
+
+        for source in ("one", "two"):
+            self.assertTrue(ingest(source, "Due Friday"))
+        self.assertEqual(calls, [("one", 1), ("two", 1)])
+        calls.clear()
+        for source in ("one", "two"):
+            self.assertFalse(ingest(source, "Due Friday"))
+        self.assertEqual(calls, [])
+        self.assertEqual(len(self.graph.records("a")), 6)
+        self.assertTrue(ingest("one", "Due Monday"))
+        self.assertFalse(ingest("two", "Due Friday"))
+        self.assertEqual(calls, [("one", 2)])
+        self.assertTrue(ingest("one", "Due Friday"))
+        self.assertTrue(ingest("one", "Due Friday", "b"))
+        self.assertEqual(calls[-2:], [("one", 3), ("one", 1)])
+        rows = self.graph.records("a")
+        self.assertEqual(len(rows), 12)
+        self.assertEqual([r.value for r in rows if r.kind == "fact"],
+                         ["Friday", "Monday", "Friday", "Friday"])
+        self.assertEqual(len(self.graph.records("b")), 3)
+
+    def test_failed_revision_does_not_advance_hash(self):
+        def ingest(extract):
+            return self.graph.ingest("a", OFFER.source_id, OFFER.excerpt, extract)
+
+        edge = replace(OFFER, kind="relationship", id="link", value=None,
+                       subject="offer", target="missing")
+        with self.assertRaises(sqlite3.IntegrityError):
+            ingest(lambda *_: [OFFER, edge])
+        self.assertEqual(self.graph.records("a"), [])
+        for invalid in (replace(OFFER, source_id="other"), replace(OFFER, excerpt="invented")):
+            with self.assertRaises(ValueError):
+                ingest(lambda *_: [invalid])
+
+        def retry(source, text, revision):
+            self.assertEqual(revision, 1)
+            return [OFFER]
+        self.assertTrue(ingest(retry))
+        self.assertEqual(self.graph.records("a"), [OFFER])
+
+    def test_empty_extraction_is_cached(self):
+        self.assertTrue(self.graph.ingest("a", "notes", "hello", lambda *_: []))
+        self.assertFalse(self.graph.ingest("a", "notes", "hello", self.fail))
