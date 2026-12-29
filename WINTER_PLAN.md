@@ -34,7 +34,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 ## Week 3 | Build the evidence graph
 
 - [x] Dec 28 — Round-trip typed entities, events, facts and directed links with owner, source, excerpt, observation time, validity and claim state. Reject cross-user edges.
-- [ ] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
+- [x] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
 - [ ] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
 - [ ] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
 - [ ] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
@@ -264,3 +264,17 @@ check passed locally on Python 3.12.16 with a Supabase import stub. The local
 dependency check was not clean. The store preserves supplied states without
 deciding which claim is true. No live integration or sync was exercised.
 Next, measure extraction calls on changed and unchanged sources.
+
+**Dec 29** — [EvidenceGraph.ingest](integration-service/app/services/evidence_graph.py)
+compares UTF-8 text against the latest SHA-256 digest for each owner and source.
+Two synthetic documents took two extractor calls. Reopening and replaying them
+took zero and retained four nodes and two links. Editing one took one call.
+Reverting the edit appended a third revision. The [tests](integration-service/tests/test_evidence_graph.py)
+also cover separate owners, empty results, mismatched citations and rollback
+on an unresolved link. All three new tests failed before implementation.
+Skipping every previously seen source failed the changed-text assertion.
+All eight graph tests passed with Python 3.12.16 and no third-party packages.
+All 85 offline tests and the mutation check passed with a Supabase import stub.
+The Dec 28 local dependency issues persist. Extraction runs under a SQLite
+write lock and uses a supplied local function. No live extraction or full sync.
+Next, distinguish when a deadline applied from when it became known.

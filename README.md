@@ -29,13 +29,13 @@ flowchart TD
 
 ## Winter build progress
 
-**15 of 30 tasks checked in this revision** · Dec 28, 2026 · [Checklist and evidence](WINTER_PLAN.md)
+**16 of 30 tasks checked in this revision** · Dec 29, 2026 · [Checklist and evidence](WINTER_PLAN.md)
 
 | Milestone | Checked | Scope |
 | --- | ---: | --- |
 | Find evidence | 7 / 7 | 19/20 top-five source hits versus 3/20 by filename on a synthetic inbox |
 | Make runs reliable | 7 / 7 | Local checkpoint, retry and restart tests with a fake report service |
-| Build the evidence graph | 1 / 7 | Proposed [SQLite store](integration-service/app/services/evidence_graph.py) with source excerpts, scoped links and validity dates |
+| Build the evidence graph | 2 / 7 | Proposed [SQLite store](integration-service/app/services/evidence_graph.py) with scoped links, validity dates and change detection per source |
 | Compare decisions | 0 / 7 | Static offline examples only. Graph-backed decisions are planned |
 | Final review | 0 / 2 | Clean checks and evaluation pending |
 
@@ -181,7 +181,7 @@ cd integration-service && pip install -r requirements.txt && uvicorn app.main:ap
 ## Current status & limitations
 
 - The offline demo uses fictional inputs and local calculations. It does not verify a live deployment.
-- The graph stores supplied claim states. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
+- The offline graph skips unchanged text and accepts records from a supplied extractor. It retains earlier claims. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
 - Restart tests use sequential local workers and a fake service that deduplicates writes. Live recovery and real-world forecast accuracy remain unverified.
 
 ## Acknowledgments
