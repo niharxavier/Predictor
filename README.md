@@ -1,6 +1,6 @@
 # Predictor
 
-Ask a question about your life. Predictor uses relevant details from your email, calendar and files to explore what could happen next.
+Predictor helps compare personal decisions. Try the offline examples below. The project is moving from a simulation-based app toward a personal knowledge graph that connects each option to its supporting evidence.
 
 ## Try the interactive demo
 
@@ -14,55 +14,36 @@ Ask a question about your life. Predictor uses relevant details from your email,
 
 ## Target architecture
 
-The goal is to reuse evidence across questions and choose the simplest method that fits each decision. Changing a deadline should update only the options that depend on it.
+The planned decision engine will read a small part of the saved graph for each question. Only an explicit [Sync button](https://github.com/niharxavier/Predictor/issues/8) will trigger full reconciliation. This feature is planned after the core decision path. Questions and schedules will never trigger a full sync.
 
 ```mermaid
 flowchart TD
-    A["Gmail, Calendar and Drive"] --> B["Per-user document store"]
-    B --> C["Extract dated facts from changed documents"]
-    C --> D["Facts with source IDs and validity dates"]
-    Q["Question or edited assumption"] --> E["Rank relevant evidence for this user"]
-    D --> E
-    E --> F{"Enough reliable evidence?"}
-    F -->|No| G["Show missing or conflicting facts"]
-    F -->|Yes| H{"What determines the outcome?"}
-    H -->|Dates and constraints| I["Compare options with rules"]
-    H -->|People and interactions| J["Run a checkpointed simulation"]
-    J -->|Completed| K["Report with sources and assumptions"]
-    J -->|Failed or stopped| L["Show status and recovery options"]
-    I --> K
+    A["User clicks Sync · planned"] --> B["Check authorized sources and extract changes"]
+    B --> C["Personal graph of facts, entities and events"]
+    C --> D["Select relevant relationships and source excerpts"]
+    Q["Question and assumptions"] --> D
+    D --> E["Evaluate dates, costs and constraints"]
+    E --> F["Compare alternatives with evidence and uncertainty"]
+    E --> G["Flag gaps or abstain"]
 ```
 
 ## Winter build progress
 
-**8 of 30 tasks complete** · Dec 21, 2026 · [Daily checklist and test results](WINTER_PLAN.md)
+**17 of 30 tasks checked in this revision** · Dec 30, 2026 · [Checklist and evidence](WINTER_PLAN.md)
 
-| Milestone | Verified tasks | Status |
+| Milestone | Checked | Scope |
 | --- | ---: | --- |
-| Find relevant evidence | 7 / 7 | Complete · ranked retrieval found a labeled source in the top five for 19 of 20 questions, up from 3 of 20 |
-| Make runs reliable | 1 / 7 | In progress · failed, stopped and timed-out simulations no longer produce success reports |
-| Reuse facts across questions | 0 / 7 | Planned · track revisions, conflicts and invalidation |
-| Compare options | 0 / 7 | Offline prototype above · backend and frontend integration pending |
-| Final review | 0 / 2 | Planned · clean run and published evaluation |
+| Find evidence | 7 / 7 | 19/20 top-five source hits versus 3/20 by filename on a synthetic inbox |
+| Make runs reliable | 7 / 7 | Local checkpoint, retry and restart tests with a fake report service |
+| Build the evidence graph | 3 / 7 | Proposed [SQLite store](integration-service/app/services/evidence_graph.py) with scoped links, change detection and queries by effective and observation time |
+| Compare decisions | 0 / 7 | Static offline examples only. Graph-backed decisions are planned |
+| Final review | 0 / 2 | Clean checks and evaluation pending |
 
-The tracker counts checked tasks in the winter plan. The retrieval benchmark measures source selection on a synthetic inbox. It does not measure forecast accuracy.
+The merged baseline through Dec 27 covers 14 tasks. The graph store in this change has offline tests only. Retrieval hits measure source selection, not prediction accuracy.
 
 ## How it works
 
-Today, the Next.js frontend sends authenticated requests to FastAPI. The service verifies the Supabase session, retrieves the user's context from OpenViking and runs MiroFish. Supabase stores run status and reports.
-
-### The prediction pipeline
-
-When an authenticated user POSTs a question to `/api/predict`, the integration service records a `simulations` row and runs this in the background (see [`prediction.py`](integration-service/app/routers/prediction.py)):
-
-1. **Collect context** — pull the user's relevant stored data from their isolated OpenViking namespace (falls back to a generic scenario context if the user has ingested nothing yet).
-2. **Generate ontology** — MiroFish derives entity/relationship types from the context + query.
-3. **Build graph** — MiroFish extracts entities and relationships into a knowledge graph (with a fallback minimal graph if extraction yields nothing).
-4. **Create simulation** — instantiate a simulation from the graph.
-5. **Prepare** — generate agent personas from the graph entities.
-6. **Start** — run the multi-agent social simulation (Reddit-style platform, 10 rounds by default).
-7. **Report** — generate a structured markdown prediction report from the simulation transcript.
-8. **Persist** — store the report on the `simulations` row; the frontend polls for status and renders results.
+The current authenticated app still uses MiroFish for compatibility. Next.js calls [FastAPI](integration-service/app/routers/prediction.py), which verifies the session, ranks the user's OpenViking context and starts a simulation. Supabase stores status and results. The graph store is separate from that route and the offline demo. The new path will reuse retrieval, source IDs, user isolation and job controls without launching a social simulation.
 
 ## Tech stack
 
@@ -70,7 +51,7 @@ When an authenticated user POSTs a question to `/api/predict`, the integration s
 |---|---|---|---|
 | **frontend** | User-facing app (login, ask, voice, data, simulations) | Next.js 14 (App Router), React, Tailwind | 3000 |
 | **integration-service** | Auth, orchestration, ingestion, the public API | FastAPI, PyJWT (JWKS), Supabase client | 8000 |
-| **MiroFish** | Prediction engine: ontology, graph, agent simulation, report | Flask backend + Vue 3 admin UI | 5001 |
+| **MiroFish** | Legacy simulation and reporting | Flask backend + Vue 3 admin UI | 5001 |
 | **OpenViking** | Per-user context database / vector store | Bundled service | 1933 (HTTP), 1833 (AGFS) |
 | **Supabase** | Auth (Google OAuth) + Postgres (users, keys, tokens, sims) | Managed (external) | — |
 | **LLM** | Reasoning + agent behavior | OpenAI-compatible API (`LLM_*`); Anthropic for OpenViking; OpenAI Whisper for voice | — |
@@ -82,7 +63,9 @@ When an authenticated user POSTs a question to `/api/predict`, the integration s
 - On first sign-in the frontend calls `POST /api/users/me/bootstrap`, which mints a dedicated **OpenViking user** for that Supabase user and stores its secret key in Postgres. All downstream OpenViking calls are scoped to that user, and local fallback files are namespaced per user.
 - Postgres schema ([`supabase/migrations/20260530_init_multitenant.sql`](supabase/migrations/20260530_init_multitenant.sql)): `oauth_tokens`, `openviking_keys`, `simulations`, `ingestion_jobs`. RLS is on; secret tables have **no** client policies (service-role only), and users can read only their own `simulations`/`ingestion_jobs` rows.
 
-## Getting started
+## Getting started with the compatibility app
+
+The offline demo and standalone graph tests need no credentials. The following setup is for the full app and can incur external service costs.
 
 ### Prerequisites
 
@@ -145,20 +128,11 @@ docker compose ps          # wait for all services healthy
 - MiroFish: http://localhost:5001
 - OpenViking: http://localhost:1933
 
-The browser talks to the API through the frontend's `/backend` path, which Next.js rewrites to the integration service inside the Docker network — so you only ever expose port 3000 publicly.
-
-## Using the app
-
-Sign in with Google, then use the four tabs:
-
-- **Ask Question** — type a "what if" question and run a prediction. The simulation takes several minutes; the UI polls for progress and renders the report when done.
-- **Voice Input** — record a voice note; it's transcribed (Whisper) and stored as context.
-- **Data Sources** — connect/import personal data (see limitations below).
-- **Simulations** — browse your past runs and open their reports.
+The browser talks to the API through the frontend's `/backend` path, which Next.js rewrites to the integration service inside the Docker network — Compose also publishes backend ports on the host. Keep them private.
 
 ## API reference
 
-All routes are under the integration service (`:8000`) and—except health—require a valid Supabase JWT.
+Selected integration-service routes on port 8000. Use a Supabase session for protected operations.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -169,39 +143,14 @@ All routes are under the integration service (`:8000`) and—except health—req
 | GET  | `/api/predict/list` | List the user's runs |
 | GET  | `/api/predict/{id}/status` | Run status |
 | GET  | `/api/predict/{id}/results` | Run report |
-| POST | `/api/ingest/{email,slack,notion,calendar}` | Ingest a data source |
+| POST | `/api/ingest/{email,slack,notion,calendar,drive}` | Ingest a data source |
 | GET  | `/api/ingest/status` | Ingestion job status |
 | POST | `/api/voice/upload` | Upload + transcribe a voice note |
 | GET  | `/api/voice/transcripts` | List transcripts |
-| GET/POST | `/api/auth/{google,slack,notion}/...` | OAuth connect/callback/disconnect |
+| GET | `/api/auth/{google,slack,notion}/connect` | Start OAuth |
+| POST | `/api/auth/disconnect/{service}` | Disconnect a service |
 
 Full, always-current schema: http://localhost:8000/docs
-
-## Project structure
-
-```
-Predictor/
-├── frontend/                     # Next.js user-facing app
-│   ├── app/                      # App Router (page.tsx gates on auth)
-│   ├── components/               # Chat, Voice, DataSources, Simulations, Login…
-│   └── lib/                      # supabase.ts, auth.tsx, api.ts
-│
-├── integration-service/          # FastAPI orchestration + auth layer
-│   └── app/
-│       ├── routers/              # users, auth, ingest, prediction, voice
-│       ├── connectors/           # gmail, calendar, slack, notion
-│       ├── services/             # mirofish_client, openviking_client/admin, supabase_client
-│       └── security.py           # Supabase JWT (JWKS) verification
-│
-├── MiroFish/                     # Prediction engine (Flask backend + Vue admin UI)
-│   └── backend/app/              # graph build, simulation, report APIs
-│
-├── OpenViking/                   # Context database (per-user namespaces)
-│
-├── supabase/migrations/          # Postgres schema (run in Supabase SQL Editor)
-├── docker-compose.yml            # Orchestrates all four services
-└── .env                          # Single source of truth (gitignored)
-```
 
 ## Local development
 
@@ -215,8 +164,7 @@ From `frontend`, use `npm ci`, `npm run typecheck`, `npm run test:smoke` and
 Development goes through feature branches and pull requests targeting `master`.
 The six independent CI checks cover API contracts, forecast reference fixtures,
 context isolation, TypeScript, browser smoke tests and production compilation.
-The infrastructure redesign prioritizes retrieval, reliable orchestration and
-measured forecast behavior; synthetic checks do not establish real-world accuracy.
+The backend suite also discovers graph and recovery tests.
 
 Each service can run on its own, but Docker Compose is the supported path. For iterating on one service:
 
@@ -232,11 +180,9 @@ cd integration-service && pip install -r requirements.txt && uvicorn app.main:ap
 
 ## Current status & limitations
 
-- **Prediction pipeline:** working end-to-end and validated (ontology → graph → simulation → report).
-- **UI:** the live frontend is a multi-page app under `app/(app)/` — Dashboard, Simulator, Simulations, Causality Tree, Data Connectors, and Agents — wrapped in a shared shell with an auth gate.
-- **Per-user Google ingestion:** Gmail / Calendar / Drive are authorized by the Supabase Google sign-in and ingested per user (tokens stored in `oauth_tokens`, refreshed server-side). Slack and Notion remain on the older single-user connect flow.
-- **Report language:** reports, agent personas, and the chat-with-report follow the query's language (English by default; Chinese for a CJK query; `REPORT_LANGUAGE` overrides).
-- **Causality Tree (v1):** renders entities + relationships as a structured list; an interactive graph canvas is a planned follow-up.
+- The offline demo uses fictional inputs and local calculations. It does not verify a live deployment.
+- The offline graph skips unchanged text and accepts records from a supplied extractor. It keeps earlier claims and applies explicit, confirmed replacements in historical views. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
+- Restart tests use sequential local workers and a fake service that deduplicates writes. Live recovery and real-world forecast accuracy remain unverified.
 
 ## Acknowledgments
 
