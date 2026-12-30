@@ -154,13 +154,55 @@ class EvidenceGraph:
 
     def records(self, owner: str) -> list[Record]:
         """Read all claims, including disputed and historical ones, in stable order."""
+        return self._read(owner)
+
+    def snapshot(self, owner: str, *, valid_at: datetime, known_at: datetime) -> list[Record]:
+        """Return claims effective at valid_at using evidence seen through known_at.
+
+        Only an explicit, confirmed new -> old supersedes link from the
+        replacement source retires a matching fact. Use records() for the
+        audit trail, including links to retired facts.
+        """
+        visible = {r.id: r for r in self._read(owner, (_utc(valid_at), _utc(known_at)))}
+        retired = set()
+        for edge in visible.values():
+            if edge.kind != "relationship" or edge.label != "supersedes" or edge.state != "known":
+                continue
+            new = visible.get(edge.subject)
+            old = visible.get(edge.target)
+            if (new and old and new.kind == old.kind == "fact"
+                    and new.label == old.label and new.state == old.state == "known"
+                    and new.source_id == edge.source_id and new.observed_at > old.observed_at):
+                retired.add(old.id)
+
+        # An edge can itself be an endpoint. Remove dependent links transitively.
+        for key in retired:
+            del visible[key]
+        while True:
+            dangling = [r.id for r in visible.values() if r.kind == "relationship"
+                        and (r.subject not in visible or r.target not in visible)]
+            if not dangling:
+                return list(visible.values())
+            for key in dangling:
+                del visible[key]
+
+    def _read(self, owner: str, clocks: tuple[datetime, datetime] | None = None) -> list[Record]:
         _required(owner)
+        query = """
+            SELECT id, kind, label, value, source_id, excerpt, observed_at,
+                   valid_from, valid_until, state, subject, target
+            FROM evidence WHERE owner = ?
+        """
+        params = [owner]
+        if clocks is not None:
+            valid, known = (t.isoformat(timespec="microseconds") for t in clocks)
+            query += """
+                AND valid_from <= ? AND (valid_until IS NULL OR valid_until > ?)
+                AND observed_at <= ?
+            """
+            params.extend([valid, valid, known])
         with self._connect() as db:
-            rows = db.execute("""
-                SELECT id, kind, label, value, source_id, excerpt, observed_at,
-                       valid_from, valid_until, state, subject, target
-                FROM evidence WHERE owner = ? ORDER BY id
-            """, (owner,))
+            rows = db.execute(query + " ORDER BY id", params)
             result = []
             for row in rows:
                 fields = dict(row)

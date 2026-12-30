@@ -137,3 +137,67 @@ class EvidenceGraphTests(unittest.TestCase):
     def test_empty_extraction_is_cached(self):
         self.assertTrue(self.graph.ingest("a", "notes", "hello", lambda *_: []))
         self.assertFalse(self.graph.ingest("a", "notes", "hello", self.fail))
+
+    def test_late_extension_respects_both_clocks(self):
+        effective = SEEN + timedelta(days=1)
+        learned = effective + timedelta(days=1)
+        tick = timedelta(microseconds=1)
+        old = replace(OFFER, id="old", kind="fact", label="deadline",
+                      value="2026-12-25", excerpt="Due Dec 25")
+        new = replace(old, id="new", value="2026-12-29", source_id="emails/2",
+                      excerpt="Extended to Dec 29", valid_from=effective, observed_at=learned)
+        proof = replace(new, id="proof", kind="relationship", label="supersedes",
+                        subject="new", target="old", value=None)
+        self.graph.add("a", [old, new, proof])
+        self.graph.add("b", [old])
+        graph = EvidenceGraph(self.path)
+
+        def at(valid, known):
+            return graph.snapshot("a", valid_at=valid, known_at=known)
+
+        self.assertEqual(at(effective, SEEN - tick), [])
+        self.assertEqual(at(effective, learned - tick), [old])
+        self.assertEqual(at(effective - tick, learned), [old])
+        self.assertEqual(at(effective.astimezone(timezone.utc), learned), [new])
+        self.assertEqual(graph.snapshot("b", valid_at=effective, known_at=learned), [old])
+        self.assertCountEqual(graph.records("a"), [old, new, proof])
+
+    def test_snapshot_preserves_disputes_and_filters_invisible_links(self):
+        end = SEEN + timedelta(hours=1)
+        old = replace(OFFER, id="old", kind="fact", label="deadline", value="Friday")
+        other = replace(old, id="other", state="conflicting", source_id="emails/2",
+                        value="Monday", excerpt="Due Monday", valid_until=end,
+                        observed_at=SEEN + timedelta(minutes=1))
+        link = replace(other, id="link", kind="relationship", value=None, state="known",
+                       label="supersedes", subject="other", target="old",
+                       valid_until=None, observed_at=SEEN)
+        self.graph.add("a", [old, other, link])
+        self.assertEqual(self.graph.snapshot("a", valid_at=SEEN, known_at=SEEN), [old])
+        self.assertEqual(self.graph.snapshot("a", valid_at=SEEN, known_at=end),
+                         [link, old, other])
+        self.assertEqual(self.graph.snapshot("a", valid_at=end, known_at=end), [old])
+
+    def test_snapshot_requires_scope_and_aware_times(self):
+        naive = SEEN.replace(tzinfo=None)
+        for owner, valid, known in (("", SEEN, SEEN), ("a", naive, SEEN), ("a", SEEN, naive)):
+            with self.assertRaises(ValueError):
+                self.graph.snapshot(owner, valid_at=valid, known_at=known)
+
+    def test_supersession_requires_visible_confirmation_from_replacement_source(self):
+        later = SEEN + timedelta(hours=1)
+        old = replace(OFFER, id="old", kind="fact", label="deadline", value="Friday")
+        new = replace(old, id="new", value="Monday", source_id="emails/2",
+                      excerpt="Extended to Monday", observed_at=later)
+        proof = replace(new, id="proof", kind="relationship", label="supersedes",
+                        value=None, subject="new", target="old")
+        note = replace(proof, id="note", label="references", target="proof")
+        for owner, edge in (("inferred", replace(proof, state="inferred")),
+                            ("unrelated", replace(proof, source_id="emails/3")),
+                            ("confirmed", proof)):
+            self.graph.add(owner, [old, new])
+            self.assertEqual(self.graph.snapshot(owner, valid_at=later, known_at=later),
+                             [new, old])
+            self.graph.add(owner, [note, edge])
+            expected = [new] if owner == "confirmed" else [new, note, old, edge]
+            self.assertEqual(self.graph.snapshot(owner, valid_at=later, known_at=later),
+                             expected)
