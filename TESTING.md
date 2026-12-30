@@ -17,7 +17,7 @@
 Backend discovery runs every `tests/test_*.py` through `scripts/run_tests.py all`.
 Keep graph tests and future synthetic sync tests there. From integration-service,
 run `python -m unittest discover -s tests -p test_evidence_graph.py -v` for
-linked records, effective dates, owner isolation, changed and unchanged inputs,
+linked records, late extensions, observation cutoffs, owner isolation, change detection,
 reversions, empty results and rollback after invalid evidence.
 Sync is planned. When implemented, test [issue #8](https://github.com/niharxavier/Predictor/issues/8)
 including the absence of automatic sync on questions.

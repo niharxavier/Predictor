@@ -35,7 +35,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 
 - [x] Dec 28 — Round-trip typed entities, events, facts and directed links with owner, source, excerpt, observation time, validity and claim state. Reject cross-user edges.
 - [x] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
-- [ ] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
+- [x] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
 - [ ] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
 - [ ] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
 - [ ] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
@@ -278,3 +278,19 @@ All 85 offline tests and the mutation check passed with a Supabase import stub.
 The Dec 28 local dependency issues persist. Extraction runs under a SQLite
 write lock and uses a supplied local function. No live extraction or full sync.
 Next, distinguish when a deadline applied from when it became known.
+
+**Dec 30** — [EvidenceGraph.snapshot](integration-service/app/services/evidence_graph.py)
+accepts separate effective and observation times. For the same effective
+instant, the [late extension test](integration-service/tests/test_evidence_graph.py)
+returned Dec 25 one microsecond before discovery and Dec 29 at discovery.
+Looking back before the change still returned Dec 25. Both claims and the
+confirming link remained in the audit history. A newer date alone cannot
+replace the old one. The caller supplies a confirmed supersedes link from
+the replacement source. Automatic conflict detection remains open.
+
+All 12 graph tests passed without third-party packages. Changing the observation
+cutoff from inclusive to exclusive failed three tests in a disposable copy.
+All 89 offline tests and the standard mutation check passed on Python 3.12.16
+with the same local Supabase stub and dependency limitations as Dec 29.
+No live path changed. Next, flag conflicting dates and distinguish inferred
+and uncertain claims from confirmed replacements.
