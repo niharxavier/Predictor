@@ -29,17 +29,17 @@ flowchart TD
 
 ## Winter build progress
 
-**17 of 30 tasks checked in this revision** · Dec 30, 2026 · [Checklist and evidence](WINTER_PLAN.md)
+**18 of 30 tasks checked in this revision** · Dec 31, 2026 · [Checklist and evidence](WINTER_PLAN.md)
 
 | Milestone | Checked | Scope |
 | --- | ---: | --- |
 | Find evidence | 7 / 7 | 19/20 top-five source hits versus 3/20 by filename on a synthetic inbox |
 | Make runs reliable | 7 / 7 | Local checkpoint, retry and restart tests with a fake report service |
-| Build the evidence graph | 3 / 7 | Proposed [SQLite store](integration-service/app/services/evidence_graph.py) with scoped links, change detection and queries by effective and observation time |
+| Build the evidence graph | 4 / 7 | [SQLite store](integration-service/app/services/evidence_graph.py) with scoped links, change detection, historical queries and deadline conflict flags |
 | Compare decisions | 0 / 7 | Static offline examples only. Graph-backed decisions are planned |
 | Final review | 0 / 2 | Clean checks and evaluation pending |
 
-The merged baseline through Dec 27 covers 14 tasks. The graph store in this change has offline tests only. Retrieval hits measure source selection, not prediction accuracy.
+Master through Dec 30 covers 17 tasks. This revision adds offline deadline conflict tests. Retrieval hits measure source selection, not prediction accuracy.
 
 ## How it works
 
@@ -181,7 +181,7 @@ cd integration-service && pip install -r requirements.txt && uvicorn app.main:ap
 ## Current status & limitations
 
 - The offline demo uses fictional inputs and local calculations. It does not verify a live deployment.
-- The offline graph skips unchanged text and accepts records from a supplied extractor. It keeps earlier claims and applies explicit, confirmed replacements in historical views. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
+- The offline graph skips unchanged text and accepts records from a supplied extractor. Historical views flag differing confirmed deadline values linked to the same entity or event. Only explicit, confirmed replacements retire earlier claims. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
 - Restart tests use sequential local workers and a fake service that deduplicates writes. Live recovery and real-world forecast accuracy remain unverified.
 
 ## Acknowledgments
