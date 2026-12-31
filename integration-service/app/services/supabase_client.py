@@ -13,16 +13,17 @@ import os
 from datetime import datetime, timezone
 from typing import Optional
 
+from postgrest import SyncPostgrestClient
 from supabase import Client, create_client
 
 from app.services.job_state import validate_transition
 
 logger = logging.getLogger(__name__)
 
-_client: Optional[Client] = None
+_client: Optional[Client | SyncPostgrestClient] = None
 
 
-def get_client() -> Client:
+def get_client() -> Client | SyncPostgrestClient:
     """Return a cached service-role Supabase client. Raises if not configured."""
     global _client
     if _client is not None:
@@ -33,7 +34,13 @@ def get_client() -> Client:
         raise RuntimeError(
             "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set."
         )
-    _client = create_client(url, key)
+    # supabase-py 2.7 only accepts JWT keys. Opaque server keys go to the
+    # same PostgREST table API in the apikey header, never as a bearer JWT.
+    if key.startswith("sb_secret_"):
+        _client = SyncPostgrestClient(url.rstrip("/") + "/rest/v1", headers={"apikey": key})
+        _client.session.follow_redirects = False
+    else:
+        _client = create_client(url, key)
     logger.info("Supabase service-role client initialized")
     return _client
 

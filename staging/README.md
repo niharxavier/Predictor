@@ -12,7 +12,7 @@ not a hosted server. Pull requests never need these credentials.
    the Google test audience to your account. Use the same staging Google OAuth
    client for Supabase and the backend.
 2. Create an ignored `staging.env` in the repository root. Use the staging project's
-   URL, public anon key and service role key for `STAGE_SUPABASE_URL`,
+   URL, publishable key and server secret key for `STAGE_SUPABASE_URL`,
    `STAGE_ANON_KEY` and `STAGE_SERVICE_KEY`. Set `STAGE_OWNER` to your Google
    email and `STAGE_ROOT_KEY` to a new random OpenViking key. Never copy production
    database values. Compose checks presence only. Verify the project reference
