@@ -201,3 +201,65 @@ class EvidenceGraphTests(unittest.TestCase):
             expected = [new] if owner == "confirmed" else [new, note, old, edge]
             self.assertEqual(self.graph.snapshot(owner, valid_at=later, known_at=later),
                              expected)
+
+    def _deadline(self, key, date, subject="offer", state="known", link_state="known"):
+        claim = replace(OFFER, kind="fact", label="deadline", id=key, value=date,
+                        source_id=f"emails/{key}", excerpt=f"Due {date}", state=state,
+                        observed_at=SEEN + timedelta(hours=1) if key == "new" else SEEN)
+        link = replace(claim, kind="relationship", label="has_deadline", id=f"link-{key}",
+                       value=None, subject=subject, target=key, state=link_state)
+        return [claim, link]
+
+    def test_newer_deadline_flags_both_until_confirmed(self):
+        old = self._deadline("old", "2026-12-25")
+        new = self._deadline("new", "2026-12-29")
+        later = new[0].observed_at
+        batch = [OFFER, *old, *new]
+        self.graph.add("a", batch)
+        self.graph.add("b", [OFFER, *old])
+
+        def facts(owner, when):
+            return {r.id: r.state for r in self.graph.snapshot(
+                owner, valid_at=later, known_at=when) if r.kind == "fact"}
+
+        self.assertEqual(facts("a", SEEN), {"old": "known"})
+        disputed = {"old": "conflicting", "new": "conflicting"}
+        self.assertEqual(facts("a", later), disputed)
+        self.assertEqual(facts("b", later), {"old": "known"})
+        self.assertCountEqual(self.graph.records("a"), batch)
+        confirmed = later + timedelta(hours=1)
+        proof = replace(new[1], id="proof", label="supersedes", subject="new",
+                        target="old", observed_at=confirmed, excerpt="Replaces Dec 25")
+        self.graph.add("a", [proof])
+        self.assertEqual(facts("a", confirmed), {"new": "known"})
+        self.assertEqual(facts("a", later), disputed)
+
+    def test_deadline_conflicts_require_confirmed_links_and_distinct_values(self):
+        batch = [OFFER, replace(OFFER, id="second"),
+                 *self._deadline("old", "Friday"), *self._deadline("copy", "Friday"),
+                 *self._deadline("new", "Monday", "second"),
+                 *self._deadline("maybe", "Tuesday", state="uncertain"),
+                 *self._deadline("guess", "Wednesday", state="inferred"),
+                 *self._deadline("weak", "Thursday", link_state="inferred")]
+        self.graph.add("a", batch)
+        later = SEEN + timedelta(hours=2)
+        self.assertCountEqual(self.graph.snapshot("a", valid_at=later, known_at=later), batch)
+
+    def test_supersession_cannot_retire_another_offers_deadline(self):
+        old = self._deadline("old", "Friday")
+        new = self._deadline("new", "Monday", "second")
+        proof = replace(new[1], id="proof", label="supersedes", subject="new", target="old")
+        batch = [OFFER, replace(OFFER, id="second"), *old, *new, proof]
+        self.graph.add("a", batch)
+        later = new[0].observed_at
+        self.assertCountEqual(self.graph.snapshot("a", valid_at=later, known_at=later), batch)
+
+    def test_unconfirmed_associations_cannot_authorize_replacement(self):
+        old = self._deadline("old", "Friday", link_state="inferred")
+        new = self._deadline("new", "Monday", link_state="uncertain")
+        proof = replace(new[1], id="proof", label="supersedes", subject="new",
+                        target="old", state="known")
+        batch = [OFFER, *old, *new, proof]
+        self.graph.add("a", batch)
+        later = new[0].observed_at
+        self.assertCountEqual(self.graph.snapshot("a", valid_at=later, known_at=later), batch)
