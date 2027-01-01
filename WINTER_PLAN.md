@@ -37,7 +37,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
 - [x] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
 - [x] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
-- [ ] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
+- [x] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
 - [ ] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
 - [ ] Jan 3 — Measure cold and warm ingestion and retrieval on identical fixtures. Report subgraph relevance separately from source freshness and verify zero unchanged extractions.
 
@@ -310,3 +310,20 @@ without third-party packages. All 93 offline tests and the standard mutation
 check passed with the local Supabase import stub on Python 3.12. No live calls.
 Next, distinguish confirmed deletion from failed reads and invalidate dependent
 links without losing history or affecting another owner.
+
+**Jan 1** — [EvidenceGraph.confirm_deletion](integration-service/app/services/evidence_graph.py)
+records confirmed deletion at an observation cutoff. One owner's seven visible
+records fell to three. The offer, independently supported deadline and its link
+remained. The other owner and the earlier snapshot retained all seven.
+The audit history stayed intact. A removed contradiction no longer flags the
+surviving deadline. Read failures remain visible via `failed_sources` until a
+successful read or confirmed deletion. Unchanged retries skip extraction.
+Restoring identical text after deletion required one fresh extraction, then
+zero on replay. The caller supplies authoritative deletion times in order.
+
+All five new [tests](integration-service/tests/test_evidence_graph.py) errored on
+master before the methods existed. Removing the owner filter in a disposable
+copy failed the isolation assertion. All 21 graph tests passed with standard
+Python 3.12.16. All 98 offline tests and the standard mutation check passed
+with a local Supabase import stub. No live reads or full sync. Next, retrieve
+a scoped subgraph with citations and test which answers depend on a change.
