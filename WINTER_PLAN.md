@@ -36,7 +36,7 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 28 — Round-trip typed entities, events, facts and directed links with owner, source, excerpt, observation time, validity and claim state. Reject cross-user edges.
 - [x] Dec 29 — Ingest changed and new documents by source ID and content hash. Replay identical input with zero extractions and no duplicate nodes or links.
 - [x] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
-- [ ] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
+- [x] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
 - [ ] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
 - [ ] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
 - [ ] Jan 3 — Measure cold and warm ingestion and retrieval on identical fixtures. Report subgraph relevance separately from source freshness and verify zero unchanged extractions.
@@ -294,3 +294,19 @@ All 89 offline tests and the standard mutation check passed on Python 3.12.16
 with the same local Supabase stub and dependency limitations as Dec 29.
 No live path changed. Next, flag conflicting dates and distinguish inferred
 and uncertain claims from confirmed replacements.
+
+**Dec 31** — [Snapshot queries](integration-service/app/services/evidence_graph.py)
+flag both Dec 25 and Dec 29 as conflicting when the second message arrives.
+Confirmed replacement evidence leaves only Dec 29 in the current view.
+Earlier views and the stored evidence remain unchanged. Comparison uses exact
+values under confirmed `has_deadline` links to the same entity or event.
+Extractors must normalize dates. Unlinked dates are not grouped by label.
+Inferred and uncertain claims retain their states.
+
+Three [regression tests](integration-service/tests/test_evidence_graph.py)
+failed on the merged baseline, including replacement across unrelated offers
+and replacement using unconfirmed associations. All 16 graph tests passed
+without third-party packages. All 93 offline tests and the standard mutation
+check passed with the local Supabase import stub on Python 3.12. No live calls.
+Next, distinguish confirmed deletion from failed reads and invalidate dependent
+links without losing history or affecting another owner.
