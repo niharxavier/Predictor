@@ -93,6 +93,20 @@ class EvidenceGraph:
                 )
             """)
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS source_deletions (
+                    owner TEXT NOT NULL, source_id TEXT NOT NULL,
+                    observed_at TEXT NOT NULL, revision INTEGER NOT NULL,
+                    PRIMARY KEY (owner, source_id, observed_at)
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS failed_reads (
+                    owner TEXT NOT NULL, source_id TEXT NOT NULL,
+                    PRIMARY KEY (owner, source_id)
+                )
+            """)
+
     @contextmanager
     def _connect(self):
         with closing(sqlite3.connect(self.path)) as db, db:
@@ -105,6 +119,43 @@ class EvidenceGraph:
         _required(owner)
         with self._connect() as db:
             self._insert(db, owner, records)
+
+    def mark_read_failed(self, owner: str, source_id: str) -> None:
+        """Flag an unreadable source without changing its evidence or digest."""
+        _required(owner, source_id)
+        with self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO failed_reads VALUES (?, ?)", (owner, source_id))
+
+    def failed_sources(self, owner: str) -> list[str]:
+        """Current unresolved read failures, independent of historical snapshots."""
+        _required(owner)
+        with self._connect() as db:
+            return [row[0] for row in db.execute(
+                "SELECT source_id FROM failed_reads WHERE owner = ? ORDER BY source_id",
+                (owner,))]
+
+    def confirm_deletion(self, owner: str, source_id: str, *, observed_at: datetime) -> None:
+        """Record an authoritative deletion in observation order. Never infer from absence."""
+        _required(owner, source_id)
+        at = _utc(observed_at).isoformat(timespec="microseconds")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("""
+                SELECT 1 FROM source_deletions
+                WHERE owner = ? AND source_id = ? AND observed_at >= ?
+            """, (owner, source_id, at)).fetchone():
+                return
+            if db.execute("""
+                SELECT 1 FROM evidence WHERE owner = ? AND source_id = ? AND observed_at > ?
+            """, (owner, source_id, at)).fetchone():
+                raise ValueError("Deletion predates newer evidence")
+            db.execute("""
+                INSERT INTO source_deletions (owner, source_id, observed_at, revision)
+                SELECT ?, ?, ?, COALESCE(MAX(revision), 0) FROM source_revisions
+                WHERE owner = ? AND source_id = ?
+            """, (owner, source_id, at, owner, source_id))
+            db.execute("DELETE FROM failed_reads WHERE owner = ? AND source_id = ?",
+                       (owner, source_id))
 
     def ingest(self, owner: str, source_id: str, text: str,
                extract: Callable[[str, str, int], Iterable[Record]]) -> bool:
@@ -123,11 +174,21 @@ class EvidenceGraph:
                 SELECT revision, digest FROM source_revisions
                 WHERE owner = ? AND source_id = ? ORDER BY revision DESC LIMIT 1
             """, (owner, source_id)).fetchone()
-            if last and last["digest"] == digest:
+            deletion = db.execute("""
+                SELECT revision, observed_at FROM source_deletions
+                WHERE owner = ? AND source_id = ? ORDER BY observed_at DESC LIMIT 1
+            """, (owner, source_id)).fetchone()
+            # Roll back the flag clear too if extraction or insertion fails.
+            db.execute("DELETE FROM failed_reads WHERE owner = ? AND source_id = ?",
+                       (owner, source_id))
+            if (last and last["digest"] == digest
+                    and (not deletion or last["revision"] > deletion["revision"])):
                 return False
             revision = last["revision"] + 1 if last else 1
             records = list(extract(source_id, text, revision))
             for record in records:
+                if deletion and record.observed_at <= datetime.fromisoformat(deletion["observed_at"]):
+                    raise ValueError("Restored evidence must be observed after deletion")
                 if record.source_id != source_id or record.excerpt not in text:
                     raise ValueError("Evidence must cite the supplied document")
             self._insert(db, owner, records)
@@ -227,8 +288,13 @@ class EvidenceGraph:
             query += """
                 AND valid_from <= ? AND (valid_until IS NULL OR valid_until > ?)
                 AND observed_at <= ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM source_deletions AS d
+                    WHERE d.owner = evidence.owner AND d.source_id = evidence.source_id
+                      AND d.observed_at BETWEEN evidence.observed_at AND ?
+                )
             """
-            params.extend([valid, valid, known])
+            params.extend([valid, valid, known, known])
         with self._connect() as db:
             rows = db.execute(query + " ORDER BY id", params)
             result = []

@@ -263,3 +263,79 @@ class EvidenceGraphTests(unittest.TestCase):
         self.graph.add("a", batch)
         later = new[0].observed_at
         self.assertCountEqual(self.graph.snapshot("a", valid_at=later, known_at=later), batch)
+
+    def test_confirmed_deletion_preserves_other_support_history_and_owner(self):
+        first = self._deadline("first", "Friday")
+        second = self._deadline("second", "Friday")
+        # Both the reference to the fact and its dependent link cite other sources.
+        reference = replace(first[1], source_id="calendar", id="ref")
+        note = replace(reference, id="note", target="ref", label="references")
+        batch = [OFFER, *first, *second, reference, note]
+        for owner in ("a", "b"):
+            self.graph.add(owner, batch)
+        gone = SEEN + timedelta(hours=2)
+        for _ in range(2):
+            self.graph.confirm_deletion("a", first[0].source_id, observed_at=gone)
+        graph = EvidenceGraph(self.path)
+        before = gone - timedelta(microseconds=1)
+        self.assertCountEqual(graph.snapshot("a", valid_at=gone, known_at=before), batch)
+        self.assertCountEqual(graph.snapshot("a", valid_at=gone, known_at=gone),
+                              [OFFER, *second])
+        self.assertCountEqual(graph.snapshot("b", valid_at=gone, known_at=gone), batch)
+        self.assertCountEqual(graph.records("a"), batch)
+
+    def test_failed_read_keeps_evidence_until_successful_retry(self):
+        source = OFFER.source_id
+        self.graph.ingest("a", source, OFFER.excerpt, lambda *_: [OFFER])
+        self.graph.mark_read_failed("a", source)
+        graph = EvidenceGraph(self.path)
+        self.assertEqual(graph.failed_sources("a"), [source])
+        self.assertEqual(graph.failed_sources("b"), [])
+        self.assertEqual(graph.snapshot("a", valid_at=SEEN, known_at=SEEN), [OFFER])
+        with self.assertRaises(ValueError):
+            graph.ingest("a", source, "different", lambda *_: [OFFER])
+        self.assertEqual(graph.failed_sources("a"), [source])
+        self.assertFalse(graph.ingest("a", source, OFFER.excerpt, self.fail))
+        self.assertEqual(graph.failed_sources("a"), [])
+
+    def test_restored_source_reextracts_once_without_reviving_old_records(self):
+        source = OFFER.source_id
+        gone = SEEN + timedelta(days=1)
+        back = gone + timedelta(days=1)
+        restored = replace(OFFER, id="restored", observed_at=back)
+        self.graph.ingest("a", source, OFFER.excerpt, lambda *_: [OFFER])
+        self.graph.mark_read_failed("a", source)
+        self.graph.confirm_deletion("a", source, observed_at=gone)
+        self.assertEqual(self.graph.failed_sources("a"), [])
+        with self.assertRaises(ValueError):
+            self.graph.ingest("a", source, OFFER.excerpt,
+                              lambda *_: [replace(OFFER, id="stale")])
+        calls = []
+
+        def extract(_, text, revision):
+            calls.append(revision)
+            return [restored]
+
+        self.assertTrue(self.graph.ingest("a", source, OFFER.excerpt, extract))
+        self.graph.confirm_deletion("a", source, observed_at=gone)
+        self.assertFalse(self.graph.ingest("a", source, OFFER.excerpt, extract))
+        self.assertEqual(calls, [2])
+        self.assertEqual(self.graph.snapshot("a", valid_at=back, known_at=gone), [])
+        self.assertEqual(self.graph.snapshot("a", valid_at=back, known_at=back), [restored])
+        self.assertCountEqual(self.graph.records("a"), [OFFER, restored])
+
+    def test_deleted_conflicting_source_no_longer_disputes_survivor(self):
+        old = self._deadline("old", "Friday")
+        new = self._deadline("new", "Monday")
+        self.graph.add("a", [OFFER, *old, *new])
+        gone = SEEN + timedelta(days=1)
+        self.graph.confirm_deletion("a", new[0].source_id, observed_at=gone)
+        self.assertCountEqual(self.graph.snapshot("a", valid_at=gone, known_at=gone),
+                              [OFFER, *old])
+
+    def test_deletion_rejects_stale_or_ambiguous_observations(self):
+        self.graph.add("a", [OFFER])
+        for at in (SEEN - timedelta(microseconds=1), SEEN.replace(tzinfo=None)):
+            with self.assertRaises(ValueError):
+                self.graph.confirm_deletion("a", OFFER.source_id, observed_at=at)
+        self.assertEqual(self.graph.snapshot("a", valid_at=SEEN, known_at=SEEN), [OFFER])
