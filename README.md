@@ -152,6 +152,14 @@ Selected integration-service routes on port 8000. Use a Supabase session for pro
 
 Full, always-current schema: http://localhost:8000/docs
 
+## Live staging
+
+Use [the staging guide](staging/README.md) to test the authenticated app on
+loopback with a separate Supabase project. Google checks request IDs only.
+The optional one-round simulation excludes all personal sources and can incur
+multiple charges. The six PR checks stay offline. The GitHub staging environment
+is restricted to master and does not host the local stack.
+
 ## Local development
 
 For credential-free development and automated checks, start with [TESTING.md](TESTING.md).

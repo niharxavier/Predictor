@@ -1,0 +1,59 @@
+# Always combine with docker-compose.yml and -p predictor-staging.
+services:
+  frontend:
+    container_name: !reset null
+    ports: !override ["127.0.0.1:3100:3000"]
+    build:
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${STAGE_SUPABASE_URL:?Dedicated staging project required}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${STAGE_ANON_KEY:?Required}
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${STAGE_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${STAGE_ANON_KEY}
+      HOSTNAME: 0.0.0.0
+    restart: "no"
+  integration-service:
+    container_name: !reset null
+    ports: !reset []
+    command: ["uvicorn", "stage_api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    volumes: !override
+      - ./integration-service/stage_api.py:/app/stage_api.py:ro
+      - stage-data:/app/data
+    environment: !override
+      SUPABASE_URL: ${STAGE_SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${STAGE_SERVICE_KEY:?Required}
+      SUPABASE_ANON_KEY: ${STAGE_ANON_KEY}
+      STAGE_OWNER: ${STAGE_OWNER:?Google sign-in email required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Required}
+      OPENVIKING_BASE_URL: http://openviking:1933
+      OPENVIKING_ROOT_API_KEY: ${STAGE_ROOT_KEY:?Use a fresh key}
+      OPENVIKING_ACCOUNT_ID: predictor-stage
+      MIROFISH_BASE_URL: http://mirofish-backend:5001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Required}
+      LLM_API_KEY: ${LLM_API_KEY:?Required}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:?Required}
+      LLM_BASE_URL: ${LLM_BASE_URL:?Required}
+    restart: "no"
+  mirofish-backend:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - stage-uploads:/app/backend/uploads
+      - stage-graph:/app/backend/data
+    restart: "no"
+  openviking:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      OPENVIKING_ROOT_API_KEY: ${STAGE_ROOT_KEY}
+    volumes: !override
+      - stage-ov:/app/data
+      - ./staging/ov.conf:/app/ov.conf:ro
+      - ./staging/entrypoint.sh:/app/entrypoint.sh:ro
+    restart: "no"
+volumes:
+  stage-data:
+  stage-uploads:
+  stage-graph:
+  stage-ov:
