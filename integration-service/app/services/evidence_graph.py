@@ -1,6 +1,6 @@
 """Owner-scoped, source-backed records for the offline decision engine."""
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from hashlib import sha256
@@ -161,9 +161,23 @@ class EvidenceGraph:
 
         Only an explicit, confirmed new -> old supersedes link from the
         replacement source retires a matching fact. Use records() for the
-        audit trail, including links to retired facts.
+        audit trail, including links to retired facts. Known deadlines linked
+        by confirmed has_deadline edges to the same entity or event must
+        agree on the exact value. Conflict flags apply only to this view.
         """
         visible = {r.id: r for r in self._read(owner, (_utc(valid_at), _utc(known_at)))}
+        subjects: dict[str, set[str]] = {}
+        for edge in visible.values():
+            if edge.kind != "relationship" or edge.label != "has_deadline":
+                continue
+            subject = visible.get(edge.subject)
+            fact = visible.get(edge.target)
+            if fact and fact.kind == "fact" and fact.label == "deadline":
+                # An unconfirmed association cannot authorize replacement.
+                scope = subjects.setdefault(fact.id, set())
+                if edge.state == "known" and subject and subject.kind in ("entity", "event"):
+                    scope.add(subject.id)
+
         retired = set()
         for edge in visible.values():
             if edge.kind != "relationship" or edge.label != "supersedes" or edge.state != "known":
@@ -173,7 +187,21 @@ class EvidenceGraph:
             if (new and old and new.kind == old.kind == "fact"
                     and new.label == old.label and new.state == old.state == "known"
                     and new.source_id == edge.source_id and new.observed_at > old.observed_at):
+                if new.id in subjects or old.id in subjects:
+                    if not subjects.get(new.id) or subjects[new.id] != subjects.get(old.id):
+                        continue
                 retired.add(old.id)
+
+        deadlines: dict[str, list[Record]] = {}
+        for key, scope in subjects.items():
+            fact = visible[key]
+            if key not in retired and fact.state == "known":
+                for subject_id in scope:
+                    deadlines.setdefault(subject_id, []).append(fact)
+        for claims in deadlines.values():
+            if len({claim.value for claim in claims}) > 1:
+                for claim in claims:
+                    visible[claim.id] = replace(claim, state="conflicting")
 
         # An edge can itself be an endpoint. Remove dependent links transitively.
         for key in retired:
