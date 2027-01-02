@@ -339,3 +339,95 @@ class EvidenceGraphTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.graph.confirm_deletion("a", OFFER.source_id, observed_at=at)
         self.assertEqual(self.graph.snapshot("a", valid_at=SEEN, known_at=SEEN), [OFFER])
+
+    def test_subgraph_scopes_two_hops_cycles_and_citations(self):
+        event = replace(OFFER, id="call", kind="event", label="interview", value="Panel")
+        link = replace(OFFER, id="meet", kind="relationship", label="includes",
+                       subject="offer", target="call", value=None)
+        cycle = replace(link, id="back", subject="call", target="offer")
+        due, edge = self._deadline("date", "Friday", "call")
+        other = replace(OFFER, id="other", value="Different Co")
+        beyond = replace(link, id="beyond", subject="date", target="other")
+        self.graph.add("a", [OFFER, event, link, cycle, due, edge, other, beyond])
+        self.graph.add("b", [replace(OFFER, value="Private Co")])
+        clocks = dict(valid_at=SEEN, known_at=SEEN)
+        self.assertEqual(self.graph.rank_roots("a", "Example", **clocks), ["offer"])
+        self.assertEqual(self.graph.rank_roots("b", "Example", **clocks), [])
+        view = self.graph.subgraph("a", "offer", **clocks)
+        self.assertCountEqual(view.records, [OFFER, event, link, cycle, due, edge])
+        self.assertIn(("emails/date", "Due Friday"), view.citations)
+        self.assertFalse(view.truncated)
+        self.assertCountEqual(self.graph.subgraph("a", "offer", hops=1, **clocks).records,
+                              [OFFER, event, link])
+        self.assertEqual(self.graph.subgraph("b", "call", **clocks).records, ())
+        for invalid in (dict(hops=3), dict(limit=0), dict(limit=51)):
+            with self.assertRaises(ValueError):
+                self.graph.subgraph("a", "offer", **clocks, **invalid)
+
+    def test_budget_keeps_complete_edges_and_warns_about_conflicts(self):
+        old = self._deadline("old", "Friday")
+        new = self._deadline("new", "Monday")
+        self.graph.add("a", [OFFER, *old, *new])
+        at = new[0].observed_at
+        clocks = dict(valid_at=at, known_at=at)
+        view = self.graph.subgraph("a", "offer", limit=4, **clocks)
+        self.assertTrue(view.truncated)
+        self.assertEqual(len(view.records), 3)
+        self.assertEqual({r.state for r in view.records if r.kind == "fact"}, {"conflicting"})
+        edge, = [r for r in view.records if r.kind == "relationship"]
+        self.assertIn(edge.target, {r.id for r in view.records})
+        self.assertFalse(self.graph.evidence_current(view, **clocks))
+        self.assertEqual(self.graph.subgraph("a", "offer", limit=2, **clocks).records, (OFFER,))
+
+    def test_edit_invalidates_only_dependent_answer(self):
+        other = replace(OFFER, id="other", source_id="other", value="Different Co")
+        self.graph.add("a", [OFFER, other, *self._deadline("other-date", "Monday", "other")])
+        later = SEEN + timedelta(days=1)
+
+        def extract(source, text, revision):
+            key = str(revision)
+            claim, edge = self._deadline(key, text)
+            batch = [replace(r, source_id=source, excerpt=text,
+                             observed_at=SEEN if revision == 1 else later) for r in (claim, edge)]
+            if revision == 2:
+                batch.append(replace(batch[1], id="proof", label="supersedes",
+                                     subject="2", target="1"))
+            return batch
+
+        self.graph.ingest("a", "mail", "Friday", extract)
+        clocks = dict(valid_at=later, known_at=later)
+        views = [self.graph.subgraph("a", root, **clocks) for root in ("offer", "other")]
+        self.assertFalse(self.graph.ingest("a", "mail", "Friday", self.fail))
+        self.assertTrue(all(self.graph.evidence_current(v, **clocks) for v in views))
+        self.graph.ingest("a", "mail", "Extended to Tuesday", extract)
+        self.assertEqual([self.graph.evidence_current(v, **clocks) for v in views], [False, True])
+        self.assertTrue(self.graph.evidence_current(views[0], valid_at=later, known_at=SEEN))
+        current = self.graph.subgraph("a", "offer", **clocks)
+        self.assertIn(("mail", "Extended to Tuesday"), current.citations)
+        self.assertNotIn(("mail", "Friday"), current.citations)
+        self.graph.mark_read_failed("a", "mail")
+        self.assertFalse(self.graph.evidence_current(current, **clocks))
+        self.assertTrue(self.graph.evidence_current(views[1], **clocks))
+        self.graph.confirm_deletion("a", "mail", observed_at=later)
+        self.assertEqual(self.graph.subgraph("a", "offer", **clocks).records, (OFFER,))
+        self.assertFalse(self.graph.evidence_current(current, **clocks))
+
+    def test_link_reaches_citation_without_a_lexical_match(self):
+        from app.services.retrieval import rank_documents
+
+        other = replace(OFFER, id="other", value="Elsewhere", source_id="other",
+                        excerpt="Elsewhere offer")
+        batch = [OFFER, other, *self._deadline("due", "Friday"),
+                 *self._deadline("unrelated", "Monday", "other")]
+        self.graph.add("a", batch)
+        query = "Example"
+        docs = {r.source_id: r.excerpt for r in batch}
+        self.assertEqual(rank_documents(query, docs.items()), [(OFFER.source_id, OFFER.excerpt)])
+        clocks = dict(valid_at=SEEN, known_at=SEEN)
+        root, = self.graph.rank_roots("a", query, **clocks)
+        view = self.graph.subgraph("a", root, **clocks)
+        self.assertEqual(view.citations, ((OFFER.source_id, OFFER.excerpt),
+                                          ("emails/due", "Due Friday")))
+        self.assertEqual(self.graph.rank_roots("a", "unknown", **clocks), [])
+        missing = self.graph.subgraph("a", "unknown", **clocks)
+        self.assertFalse(self.graph.evidence_current(missing, **clocks))

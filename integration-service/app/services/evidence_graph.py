@@ -7,6 +7,8 @@ from hashlib import sha256
 import sqlite3
 from typing import Callable, Iterable, Literal, get_args
 
+from app.services.retrieval import rank_documents
+
 Kind = Literal["entity", "event", "fact", "relationship"]
 State = Literal["known", "inferred", "uncertain", "conflicting", "superseded"]
 
@@ -62,6 +64,23 @@ class Record:
         return _utc(self.valid_from) <= instant and (
             self.valid_until is None or instant < _utc(self.valid_until)
         )
+
+
+@dataclass(frozen=True)
+class Subgraph:
+    """Immutable evidence dependencies for one scoped question."""
+
+    owner: str
+    root: str
+    hops: int
+    limit: int
+    records: tuple[Record, ...]
+    truncated: bool
+    failed_sources: tuple[str, ...]
+
+    @property
+    def citations(self) -> tuple[tuple[str, str], ...]:
+        return tuple(dict.fromkeys((r.source_id, r.excerpt) for r in self.records))
 
 
 class EvidenceGraph:
@@ -274,6 +293,61 @@ class EvidenceGraph:
                 return list(visible.values())
             for key in dangling:
                 del visible[key]
+
+    def rank_roots(self, owner: str, query: str, *, valid_at: datetime,
+                   known_at: datetime) -> list[str]:
+        """Suggest up to five visible entity/event IDs. The caller chooses the subject."""
+        records = self.snapshot(owner, valid_at=valid_at, known_at=known_at)
+        candidates = ((r.id, f"{r.label} {r.value}") for r in records
+                      if r.kind in ("entity", "event"))
+        return [key for key, _ in rank_documents(query, candidates, limit=5)]
+
+    def subgraph(self, owner: str, root: str, *, valid_at: datetime, known_at: datetime,
+                 hops: int = 2, limit: int = 15) -> Subgraph:
+        """Follow outgoing node links in stable breadth-first order, including citations.
+
+        The budget counts the root, nodes and edges. Never emit a partial link.
+        Historical claims use the supplied clocks. Read warnings are current.
+        """
+        _required(root)
+        if type(hops) is not int or not 1 <= hops <= 2 or type(limit) is not int or not 1 <= limit <= 50:
+            raise ValueError("Expected 1–2 hops and 1–50 records")
+        visible = {r.id: r for r in self.snapshot(owner, valid_at=valid_at, known_at=known_at)}
+        links: dict[str, list[Record]] = {}
+        for r in visible.values():
+            if r.kind == "relationship" and visible[r.target].kind != "relationship":
+                links.setdefault(r.subject, []).append(r)
+
+        selected: dict[str, Record] = {}
+        if root in visible and visible[root].kind != "relationship":
+            selected[root] = visible[root]
+        frontier = list(selected)
+        truncated = False
+        for _ in range(hops):
+            following = []
+            for key in frontier:
+                for edge in links.get(key, ()):
+                    unseen = edge.target not in selected
+                    if len(selected) + 1 + int(unseen) > limit:
+                        truncated = True
+                        continue
+                    selected[edge.id] = edge
+                    if unseen:
+                        selected[edge.target] = visible[edge.target]
+                        following.append(edge.target)
+            frontier = following
+
+        sources = {r.source_id for r in selected.values()}
+        failed = tuple(s for s in self.failed_sources(owner) if s in sources)
+        return Subgraph(owner, root, hops, limit, tuple(selected.values()), truncated, failed)
+
+    def evidence_current(self, previous: Subgraph, *, valid_at: datetime,
+                         known_at: datetime) -> bool:
+        """Recheck a saved answer's evidence only. Time-sensitive rules still need rerunning."""
+        if not previous.records or previous.truncated or previous.failed_sources:
+            return False
+        return previous == self.subgraph(previous.owner, previous.root, valid_at=valid_at,
+                                         known_at=known_at, hops=previous.hops, limit=previous.limit)
 
     def _read(self, owner: str, clocks: tuple[datetime, datetime] | None = None) -> list[Record]:
         _required(owner)
