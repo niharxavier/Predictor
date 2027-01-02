@@ -29,17 +29,17 @@ flowchart TD
 
 ## Winter build progress
 
-**19 of 30 tasks checked in this revision** · Jan 1, 2027 · [Checklist and evidence](WINTER_PLAN.md)
+**20 of 30 tasks checked in this revision** · Jan 2, 2027 · [Checklist and evidence](WINTER_PLAN.md)
 
 | Milestone | Checked | Scope |
 | --- | ---: | --- |
 | Find evidence | 7 / 7 | 19/20 top-five source hits versus 3/20 by filename on a synthetic inbox |
 | Make runs reliable | 7 / 7 | Local checkpoint, retry and restart tests with a fake report service |
-| Build the evidence graph | 5 / 7 | [SQLite store](integration-service/app/services/evidence_graph.py) with scoped links, change detection, historical queries, deadline conflicts and source invalidation |
+| Build the evidence graph | 6 / 7 | [SQLite store](integration-service/app/services/evidence_graph.py) with historical queries, conflict detection, source invalidation and cited subgraphs |
 | Compare decisions | 0 / 7 | Static offline examples only. Graph-backed decisions are planned |
 | Final review | 0 / 2 | Clean checks and evaluation pending |
 
-Master through Dec 31 covers 18 tasks. This revision adds offline source invalidation. Retrieval hits measure source selection, not prediction accuracy.
+Master through Jan 1 covers 19 tasks. This revision adds offline graph retrieval and evidence checks. Retrieval hits measure source selection, not prediction accuracy.
 
 ## How it works
 
@@ -189,7 +189,7 @@ cd integration-service && pip install -r requirements.txt && uvicorn app.main:ap
 ## Current status & limitations
 
 - The offline demo uses fictional inputs and local calculations. It does not verify a live deployment.
-- The offline graph skips unchanged text and accepts records from a supplied extractor. Historical views flag differing confirmed deadline values linked to the same entity or event. Confirmed deletions hide affected evidence and dependent links from current views. Failed reads flag the source and preserve evidence. Automatic extraction, conflict resolution, manual sync and graph-backed recommendations remain planned.
+- The offline graph skips unchanged text and accepts records from a supplied extractor. Historical views flag differing confirmed deadline values linked to the same entity or event. Confirmed deletions hide affected evidence and dependent links from current views. Failed reads flag the source and preserve evidence. Retrieval follows up to two outgoing hops from a chosen record and flags incomplete results. It still loads the owner's full snapshot. Automatic extraction, manual sync and graph-backed recommendations remain planned.
 - Restart tests use sequential local workers and a fake service that deduplicates writes. Live recovery and real-world forecast accuracy remain unverified.
 
 ## Acknowledgments

@@ -20,6 +20,8 @@ run `python -m unittest discover -s tests -p test_evidence_graph.py -v` for
 linked records, deadline conflicts, scoped replacements, observation cutoffs, owner isolation, change detection,
 reversions, empty results, rollback after invalid evidence, confirmed deletion,
 independent corroboration, failed reads and restoration after deletion.
+The same suite checks two-hop traversal, cycles, citation coverage, strict
+record budgets and selective invalidation after an offer changes.
 Sync is planned. When implemented, test [issue #8](https://github.com/niharxavier/Predictor/issues/8)
 including the absence of automatic sync on questions.
 

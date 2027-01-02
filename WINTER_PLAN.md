@@ -38,8 +38,8 @@ Check a box only after its test passes. Append dated results, limitations and th
 - [x] Dec 30 — Preserve old and extended deadlines. Query what was valid at a date separately from what was known then. Test late discovery.
 - [x] Dec 31 — Flag contradictory dates and uncertain or inferred claims. Require evidence of supersession before replacing a confirmed fact. Test a newer conflicting message.
 - [x] Jan 1 — Invalidate facts and dependent links on confirmed deletion. Retain history and flag read failures. Test two owners sharing source IDs.
-- [ ] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
-- [ ] Jan 3 — Measure cold and warm ingestion and retrieval on identical fixtures. Report subgraph relevance separately from source freshness and verify zero unchanged extractions.
+- [x] Jan 2 — Retrieve a small relevant subgraph with scoped traversal and source references. Change one of two independent inputs and invalidate only dependent answers.
+- [ ] Jan 3 — Measure cold and warm ingestion and retrieval on identical fixtures. Compare subgraph relevance with lexical retrieval, check source freshness after an edit removes a claim and verify zero unchanged extractions.
 
 ## Week 4 | Compare decisions using saved evidence
 
@@ -327,3 +327,23 @@ copy failed the isolation assertion. All 21 graph tests passed with standard
 Python 3.12.16. All 98 offline tests and the standard mutation check passed
 with a local Supabase import stub. No live reads or full sync. Next, retrieve
 a scoped subgraph with citations and test which answers depend on a change.
+
+**Jan 2** — [EvidenceGraph.subgraph](integration-service/app/services/evidence_graph.py)
+follows outgoing node links for one or two hops. The caller picks a root,
+optionally from lexical suggestions. The default 15-record budget counts nodes
+and edges. In a synthetic two-offer case, lexical retrieval for “Example”
+found the offer alone. Traversal also returned its Friday deadline with the
+source ID and excerpt, excluding the unrelated Monday deadline. This single
+example measures citation coverage only.
+
+An unchanged replay kept both evidence sets current. A confirmed extension
+invalidated one of two. Missing, truncated or unreadable evidence blocks reuse.
+The check compares saved evidence, not the passage of time or a forecast.
+It still scans the owner's snapshot. An omission in edited text alone does
+not retire a claim. Test this freshness gap separately from deletion on Jan 3.
+
+Three new [tests](integration-service/tests/test_evidence_graph.py) errored
+before implementation. A one-hop mutation failed the traversal assertion.
+All 25 graph tests, 108 offline tests and the standard mutation check passed
+on Python 3.12.16 with hash-locked dependencies and no import stub.
+No live service, sync or decision engine was exercised.
